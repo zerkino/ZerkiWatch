@@ -2,3 +2,9 @@
 ZerkiWatch-tmp.ps1
 Thumbs.db
 .DS_Store
+
+app/**/bin/
+app/**/obj/
+publish/
+TestResults/
+*.binlog

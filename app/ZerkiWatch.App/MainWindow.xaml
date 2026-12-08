@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="ZerkiWatch.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="ZerkiWatch">
+    <Grid Background="#0F1114" Padding="28">
+        <StackPanel Spacing="12" VerticalAlignment="Center" HorizontalAlignment="Center">
+            <TextBlock x:Name="TitleText" Text="ZerkiWatch" FontSize="36" FontWeight="SemiBold" Foreground="#ECEEF2" HorizontalAlignment="Center" />
+            <TextBlock x:Name="InfoText" FontSize="14" Foreground="#8B93A1" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="560" />
+        </StackPanel>
+    </Grid>
+</Window>
