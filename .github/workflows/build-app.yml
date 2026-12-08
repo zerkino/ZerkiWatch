@@ -39,7 +39,7 @@ jobs:
         run: dotnet --info
       - name: Tests (core)
         shell: powershell
-        run: dotnet test app\ZerkiWatch.Tests\ZerkiWatch.Tests.csproj -c Release --logger "console;verbosity=normal"
+        run: dotnet test app\ZerkiWatch.Tests\ZerkiWatch.Tests.csproj -c Release --logger "console;verbosity=detailed"
       - name: Publish (self-contained, win-x64)
         shell: powershell
         run: dotnet publish app\ZerkiWatch.App\ZerkiWatch.App.csproj -c Release -r win-x64 -o publish
