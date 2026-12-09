@@ -97,6 +97,7 @@ public sealed partial class HomePage : UserControl
 
         RetestBtn.IsEnabled = !m.Busy;
         bool timed = m.CutUntilUtc != null && local;
+        CutTitle.Visibility = timed ? Visibility.Collapsed : Visibility.Visible;
         CutButtons.Visibility = timed ? Visibility.Collapsed : Visibility.Visible;
         CutActive.Visibility = timed ? Visibility.Visible : Visibility.Collapsed;
         foreach (Button b in new[] { Cut15, Cut30, Cut60, CutTomorrow, CutCancel }) b.IsEnabled = !m.Busy;

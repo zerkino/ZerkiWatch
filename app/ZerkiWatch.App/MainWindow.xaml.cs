@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
@@ -17,6 +19,7 @@ using ZerkiWatch.Core.Firewall;
 using ZerkiWatch.Core.Localization;
 using ZerkiWatch.Core.Modes;
 using ZerkiWatch.Core.Monitoring;
+using ZerkiWatch.Tray;
 
 namespace ZerkiWatch;
 
@@ -25,20 +28,43 @@ public sealed partial class MainWindow : Window
     [DllImport("user32.dll")]
     private static extern uint GetDpiForWindow(IntPtr hwnd);
 
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hwnd);
+
+    /// <summary>Numbers of the lines of the menu near the clock (languages come after LangBase).</summary>
+    private enum Cmd
+    {
+        Open = 1,
+        Toggle,
+        Cut15,
+        Cut30,
+        Cut60,
+        CutTomorrow,
+        CutCancel,
+        LangAuto,
+        OpenLog,
+        Quit,
+        LangBase = 100,
+    }
+
     private readonly StartupOptions _options;
+    private readonly ConfigFile _config;
     private readonly ModeController _mode;
     private readonly IMonitorSource _monitor;
     private readonly DispatcherQueue _queue;
     private readonly DispatcherQueueTimer _clock;
+    private readonly TrayIcon _tray;
     private int _seconds;
+    private bool _quitting;
+    private bool _hintShown;
 
     public MainWindow(StartupOptions options)
     {
         _options = options;
 
         // language first: the pages read their texts while they are built
-        ConfigFile config = ConfigFile.Load(Path.Combine(AppInfo.ConfigDir, "config.txt"));
-        Lang.Select(options.Lang ?? config.Get("Lang"));
+        _config = ConfigFile.Load(Path.Combine(AppInfo.ConfigDir, "config.txt"));
+        Lang.Select(options.Lang ?? _config.Get("Lang"));
 
         InitializeComponent();
         _queue = DispatcherQueue;
@@ -64,7 +90,15 @@ public sealed partial class MainWindow : Window
             _monitor = new MonitorService();
         }
 
+        _tray = new TrayIcon { MenuProvider = BuildTrayMenu };
+        _tray.DoubleClicked += ShowMain;
+        _tray.CommandChosen += OnTrayCommand;
+
         _mode.Changed += (_, _) => _queue.TryEnqueue(OnModeChanged);
+        _mode.TimedCutStarted += (_, until) => _queue.TryEnqueue(() =>
+            _tray.Balloon("ZerkiWatch", Lang.Tf("bal.cut_timed", until.ToLocalTime().ToString("t", Lang.Culture)), false));
+        _mode.TimedCutEnded += (_, _) => _queue.TryEnqueue(() =>
+            _tray.Balloon("ZerkiWatch", Lang.T("bal.cut_end"), false));
         _monitor.Updated += snapshot => _queue.TryEnqueue(() => OnSnapshot(snapshot));
         Home.PowerClicked += () => _ = _mode.ToggleAsync();
         Home.RetestClicked += () => _ = _mode.RetestAsync();
@@ -87,9 +121,22 @@ public sealed partial class MainWindow : Window
             catch (Exception ex) { AppLog.Error("clock", ex); }
         };
 
+        // the cross of the window keeps the program near the clock (like the PowerShell version)
+        AppWindow.Closing += (_, e) =>
+        {
+            if (_quitting || _options.QuitOnClose) return;
+            e.Cancel = true;
+            AppWindow.Hide();
+            if (!_hintShown)
+            {
+                _hintShown = true;
+                _tray.Balloon("ZerkiWatch", Lang.T("bal.minimized"), false);
+            }
+        };
         Closed += (_, _) =>
         {
             _clock.Stop();
+            try { _tray.Dispose(); } catch (Exception ex) { AppLog.Error("stop tray", ex); }
             try { _monitor.Dispose(); } catch (Exception ex) { AppLog.Error("stop monitor", ex); }
             AppLog.Info("window closed");
         };
@@ -154,7 +201,9 @@ public sealed partial class MainWindow : Window
     private void OnModeChanged()
     {
         Home.ShowMode(_mode);
-        TitleDot.Fill = Palette.Brush(_mode.Mode == NetMode.Local ? "ZwRed" : "ZwGreen");
+        bool local = _mode.Mode == NetMode.Local;
+        TitleDot.Fill = Palette.Brush(local ? "ZwRed" : "ZwGreen");
+        _tray.SetState(local, "ZerkiWatch - " + Lang.T(local ? "short.local" : "short.on"));
     }
 
     private void OnSnapshot(MonitorSnapshot s)
@@ -179,5 +228,111 @@ public sealed partial class MainWindow : Window
         tab.Background = selected ? Palette.Brush("ZwCard") : new SolidColorBrush(Colors.Transparent);
         tab.Foreground = Palette.Brush(selected ? "ZwText" : "ZwMuted");
         tab.FontWeight = selected ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
+    }
+
+    /// <summary>Brings the window back (from the icon near the clock).</summary>
+    private void ShowMain()
+    {
+        try
+        {
+            AppWindow.Show();
+            if (AppWindow.Presenter is OverlappedPresenter p && p.State == OverlappedPresenterState.Minimized) p.Restore();
+            Activate();
+            SetForegroundWindow(WindowNative.GetWindowHandle(this));
+        }
+        catch (Exception ex) { AppLog.Error("show window", ex); }
+    }
+
+    private void Quit()
+    {
+        _quitting = true;
+        Close();
+    }
+
+    private void SetLanguage(string code)
+    {
+        if (code.Length == 0) _config.Remove("Lang");
+        else _config.Set("Lang", code);
+        if (!_options.Demo) _config.Save();
+        Lang.Select(code.Length == 0 ? null : code);
+        TabHome.Content = Lang.T("ui.tab_home");
+        TabPerf.Content = Lang.T("ui.tab_perf");
+        Home.ApplyTexts();
+        Perf.ApplyTexts();
+        OnModeChanged();
+        OnSnapshot(_monitor.Latest);
+    }
+
+    private List<TrayMenuItem> BuildTrayMenu()
+    {
+        bool local = _mode.Mode == NetMode.Local;
+        bool free = !_mode.Busy;
+        var timed = new List<TrayMenuItem>
+        {
+            new() { Id = (int)Cmd.Cut15, Text = Lang.T("menu.cut_15"), Enabled = free },
+            new() { Id = (int)Cmd.Cut30, Text = Lang.T("menu.cut_30"), Enabled = free },
+            new() { Id = (int)Cmd.Cut60, Text = Lang.T("menu.cut_60"), Enabled = free },
+            new() { Id = (int)Cmd.CutTomorrow, Text = Lang.T("menu.cut_tomorrow"), Enabled = free },
+        };
+        if (_mode.CutUntilUtc != null && local)
+        {
+            timed.Add(TrayMenuItem.Line());
+            timed.Add(new TrayMenuItem { Id = (int)Cmd.CutCancel, Text = Lang.T("menu.cut_cancel") });
+        }
+
+        string wanted = _config.Get("Lang");
+        var languages = new List<TrayMenuItem>
+        {
+            new() { Id = (int)Cmd.LangAuto, Text = Lang.T("menu.lang_auto"), Checked = wanted.Length == 0 },
+        };
+        int i = 0;
+        foreach (string code in Lang.Db.Codes)
+        {
+            languages.Add(new TrayMenuItem { Id = (int)Cmd.LangBase + i, Text = Lang.Db.NameOf(code), Checked = wanted == code });
+            i++;
+        }
+
+        return new List<TrayMenuItem>
+        {
+            new() { Id = (int)Cmd.Open, Text = Lang.T("menu.open") },
+            TrayMenuItem.Line(),
+            new() { Id = (int)Cmd.Toggle, Text = Lang.T(local ? "menu.restore" : "menu.cut"), Enabled = free },
+            new() { Text = Lang.T("menu.cut_timed"), Children = timed },
+            TrayMenuItem.Line(),
+            new() { Text = Lang.T("menu.language"), Children = languages },
+            new() { Id = (int)Cmd.OpenLog, Text = Lang.T("menu.log") },
+            TrayMenuItem.Line(),
+            new() { Id = (int)Cmd.Quit, Text = Lang.T("menu.quit") },
+        };
+    }
+
+    private void OnTrayCommand(int id)
+    {
+        if (id >= (int)Cmd.LangBase)
+        {
+            var codes = new List<string>(Lang.Db.Codes);
+            int index = id - (int)Cmd.LangBase;
+            if (index >= 0 && index < codes.Count) SetLanguage(codes[index]);
+            return;
+        }
+        switch ((Cmd)id)
+        {
+            case Cmd.Open: ShowMain(); break;
+            case Cmd.Toggle: _ = _mode.ToggleAsync(); break;
+            case Cmd.Cut15: _ = _mode.StartTimedCutAsync(TimedCutKind.Minutes15); break;
+            case Cmd.Cut30: _ = _mode.StartTimedCutAsync(TimedCutKind.Minutes30); break;
+            case Cmd.Cut60: _ = _mode.StartTimedCutAsync(TimedCutKind.Minutes60); break;
+            case Cmd.CutTomorrow: _ = _mode.StartTimedCutAsync(TimedCutKind.TomorrowAt7); break;
+            case Cmd.CutCancel: _ = _mode.StartTimedCutAsync(TimedCutKind.Cancel); break;
+            case Cmd.LangAuto: SetLanguage(""); break;
+            case Cmd.OpenLog: OpenLog(); break;
+            case Cmd.Quit: Quit(); break;
+        }
+    }
+
+    private static void OpenLog()
+    {
+        try { Process.Start(new ProcessStartInfo(AppLog.FilePath) { UseShellExecute = true }); }
+        catch (Exception ex) { AppLog.Error("open log", ex); }
     }
 }

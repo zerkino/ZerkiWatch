@@ -4,13 +4,16 @@ namespace ZerkiWatch.Core;
 
 /// <summary>
 /// Command line of ZerkiWatch. Only for tests and screenshots (the normal start has no option):
-/// --demo (invented numbers, nothing is cut), --demo-cut (same, starting with Internet cut), --tab home|perf, --lang xx, --size 1100x720.
+/// --demo (invented numbers, nothing is cut), --demo-cut (same, starting with Internet cut), --tab home|perf, --lang xx, --size 1100x720, --quit-on-close.
 /// </summary>
 public sealed class StartupOptions
 {
     public bool Demo { get; init; }
 
     public bool DemoCut { get; init; }
+
+    /// <summary>Closing the window ends the program (normally it stays near the clock). Used by the automatic tests.</summary>
+    public bool QuitOnClose { get; init; }
 
     public string Tab { get; init; } = "home";
 
@@ -22,7 +25,7 @@ public sealed class StartupOptions
 
     public static StartupOptions Parse(IEnumerable<string> args)
     {
-        bool demo = false, demoCut = false;
+        bool demo = false, demoCut = false, quitOnClose = false;
         string tab = "home";
         string? lang = null;
         int width = 1060, height = 700;
@@ -42,6 +45,7 @@ public sealed class StartupOptions
             {
                 case "--demo": demo = true; break;
                 case "--demo-cut": demo = true; demoCut = true; break;
+                case "--quit-on-close": quitOnClose = true; break;
                 case "--tab":
                     value ??= i + 1 < a.Length ? a[++i] : null;
                     if (value != null) tab = value.Trim().ToLowerInvariant();
@@ -66,6 +70,6 @@ public sealed class StartupOptions
                     break;
             }
         }
-        return new StartupOptions { Demo = demo, DemoCut = demoCut, Tab = tab, Lang = lang, Width = width, Height = height };
+        return new StartupOptions { Demo = demo, DemoCut = demoCut, QuitOnClose = quitOnClose, Tab = tab, Lang = lang, Width = width, Height = height };
     }
 }

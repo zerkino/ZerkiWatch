@@ -51,7 +51,7 @@ jobs:
           Get-ChildItem publish -File | Where-Object { $_.Name -like 'ZerkiWatch*' -or $_.Extension -eq '.pri' } | ForEach-Object { Write-Host ($_.Name + '  ' + $_.Length) }
       - name: Start the application with the real data (screenshot + log)
         shell: powershell
-        run: powershell -ExecutionPolicy Bypass -File tools\smoke-app.ps1 -Exe "$PWD\publish\ZerkiWatch.exe" -ShotName real -AppArgs '--lang fr'
+        run: powershell -ExecutionPolicy Bypass -File tools\smoke-app.ps1 -Exe "$PWD\publish\ZerkiWatch.exe" -ShotName real -AppArgs '--lang fr --quit-on-close'
       - name: Demo screens (invented numbers, nothing is cut)
         shell: powershell
         run: |

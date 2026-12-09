@@ -81,8 +81,11 @@ Write-Host '---'
 
 if (-not $p.HasExited) {
     [void]$p.CloseMainWindow()
-    Start-Sleep -Seconds 2
-    if (-not $p.HasExited) { $p.Kill() }
+    $until = (Get-Date).AddSeconds(5)
+    while (((Get-Date) -lt $until) -and (-not $p.HasExited)) { Start-Sleep -Milliseconds 250 }
+    if ($p.HasExited) { Write-Host ('ok    the application ended by itself after the close request (exit code ' + $p.ExitCode + ')') }
+    else { Write-Host 'note  the application is still running after the close request (normal: it stays near the clock); ending it'; $p.Kill() }
+    if (Test-Path $log) { Write-Host '--- app.log (last lines) ---'; Get-Content $log -Tail 5 -Encoding UTF8 | ForEach-Object { Write-Host $_ } }
 }
 if ($fail -gt 0) { Write-Host ('SMOKE TEST FAILED: ' + $fail); exit 1 }
 Write-Host 'SMOKE TEST OK'

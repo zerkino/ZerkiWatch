@@ -30,6 +30,13 @@ public class StartupOptionsTests
     }
 
     [Fact]
+    public void QuitOnCloseIsOffByDefault()
+    {
+        Assert.False(StartupOptions.Parse(Array.Empty<string>()).QuitOnClose);
+        Assert.True(StartupOptions.Parse(new[] { "--quit-on-close" }).QuitOnClose);
+    }
+
+    [Fact]
     public void DemoCutImpliesDemo()
     {
         StartupOptions o = StartupOptions.Parse(new[] { "--demo-cut" });
