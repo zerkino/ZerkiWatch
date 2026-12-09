@@ -3,11 +3,36 @@
     x:Class="ZerkiWatch.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:ZerkiWatch"
     Title="ZerkiWatch">
-    <Grid Background="#0F1114" Padding="28">
-        <StackPanel Spacing="12" VerticalAlignment="Center" HorizontalAlignment="Center">
-            <TextBlock x:Name="TitleText" Text="ZerkiWatch" FontSize="36" FontWeight="SemiBold" Foreground="#ECEEF2" HorizontalAlignment="Center" />
-            <TextBlock x:Name="InfoText" FontSize="14" Foreground="#8B93A1" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="560" />
+
+    <Grid x:Name="Root" Background="{StaticResource ZwBg}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="40" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Title bar (drag area); the window buttons are drawn by Windows on the right -->
+        <Grid x:Name="TitleBarArea" Grid.Row="0" Background="Transparent">
+            <StackPanel Orientation="Horizontal" Spacing="10" Margin="16,0,0,0" VerticalAlignment="Center">
+                <Ellipse x:Name="TitleDot" Width="10" Height="10" Fill="{StaticResource ZwGreen}" />
+                <TextBlock Text="ZerkiWatch" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource ZwText}" />
+                <TextBlock x:Name="TitleVersion" FontSize="12" Foreground="{StaticResource ZwMuted}" />
+            </StackPanel>
+        </Grid>
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6" Margin="16,0,16,10">
+            <Button x:Name="TabHome" Padding="16,7" CornerRadius="8" BorderThickness="0" FontSize="13" />
+            <Button x:Name="TabPerf" Padding="16,7" CornerRadius="8" BorderThickness="0" FontSize="13" />
         </StackPanel>
+
+        <Grid Grid.Row="2">
+            <local:HomePage x:Name="Home" />
+            <local:PerformancePage x:Name="Perf" Visibility="Collapsed" />
+        </Grid>
+
+        <TextBlock x:Name="Footer" Grid.Row="3" FontSize="11.5" Foreground="{StaticResource ZwMuted}" HorizontalAlignment="Center" Margin="16,2,16,10" TextTrimming="CharacterEllipsis" />
     </Grid>
 </Window>

@@ -49,9 +49,24 @@ jobs:
           $f = Get-ChildItem publish -Recurse -File
           Write-Host ('files: ' + $f.Count + ', size: ' + [int](($f | Measure-Object Length -Sum).Sum / 1MB) + ' MB')
           Get-ChildItem publish -File | Where-Object { $_.Name -like 'ZerkiWatch*' -or $_.Extension -eq '.pri' } | ForEach-Object { Write-Host ($_.Name + '  ' + $_.Length) }
-      - name: Start the application once (screenshot + log)
+      - name: Start the application with the real data (screenshot + log)
         shell: powershell
-        run: powershell -ExecutionPolicy Bypass -File tools\smoke-app.ps1 -Exe "$PWD\publish\ZerkiWatch.exe"
+        run: powershell -ExecutionPolicy Bypass -File tools\smoke-app.ps1 -Exe "$PWD\publish\ZerkiWatch.exe" -ShotName real -AppArgs '--lang fr'
+      - name: Demo screens (invented numbers, nothing is cut)
+        shell: powershell
+        run: |
+          $fail = 0
+          $shots = @(
+            @('demo-home', '--demo --lang fr'),
+            @('demo-cut',  '--demo-cut --lang fr'),
+            @('demo-perf', '--demo --tab perf --lang fr'),
+            @('demo-en',   '--demo --lang en')
+          )
+          foreach ($c in $shots) {
+            powershell -ExecutionPolicy Bypass -File tools\smoke-app.ps1 -Exe "$PWD\publish\ZerkiWatch.exe" -Wait 10 -ShotName $c[0] -AppArgs $c[1]
+            if ($LASTEXITCODE -ne 0) { $fail++ }
+          }
+          if ($fail -gt 0) { Write-Host ('FAILED: ' + $fail); exit 1 }
       - name: Zip + SHA256
         shell: powershell
         run: |

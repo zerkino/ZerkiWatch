@@ -24,4 +24,19 @@ public static class Units
         double bps = Math.Max(1.0, Math.Round(k * 1000.0));
         return bps.ToString("0", provider ?? CultureInfo.CurrentCulture) + " bps";
     }
+
+    /// <summary>Size with the unit of the language: 512 Ko, 1.5 Mo, 12.34 Go, 1.20 To (port of Format-Bytes).</summary>
+    /// <param name="unit">Gives the text of a unit from its language key: unit.k, unit.m, unit.g, unit.t.</param>
+    public static string FormatBytes(double bytes, Func<string, string> unit, IFormatProvider? provider = null)
+    {
+        provider ??= CultureInfo.CurrentCulture;
+        const double Kb = 1024.0;
+        const double Mb = Kb * 1024.0;
+        const double Gb = Mb * 1024.0;
+        const double Tb = Gb * 1024.0;
+        if (bytes >= Tb) return (bytes / Tb).ToString("0.00", provider) + " " + unit("unit.t");
+        if (bytes >= Gb) return (bytes / Gb).ToString("0.00", provider) + " " + unit("unit.g");
+        if (bytes >= Mb) return (bytes / Mb).ToString("0.0", provider) + " " + unit("unit.m");
+        return (bytes / Kb).ToString("0", provider) + " " + unit("unit.k");
+    }
 }

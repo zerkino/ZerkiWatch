@@ -34,4 +34,9 @@
     <ProjectReference Include="..\ZerkiWatch.Core\ZerkiWatch.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- next to the exe, for the window icon -->
+    <Content Include="..\..\ZerkiWatch.ico" Link="ZerkiWatch.ico" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="ZerkiWatch.HomePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:ZerkiWatch.Controls">
+
+    <Grid Padding="20,4,20,12" ColumnSpacing="16">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="340" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Left: the big switch, the state of the connection, the timed cut -->
+        <Border Grid.Column="0" Style="{StaticResource ZwCardStyle}" Padding="0">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Spacing="10" Padding="20,16,20,18">
+                    <controls:PowerSwitch x:Name="Power" Width="184" Height="184" HorizontalAlignment="Center" />
+                    <TextBlock x:Name="StateTitle" FontSize="21" FontWeight="SemiBold" CharacterSpacing="60" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+                    <TextBlock x:Name="StateSub" FontSize="12.5" Foreground="{StaticResource ZwMuted}" TextWrapping="Wrap" TextAlignment="Center" MinHeight="34" />
+
+                    <Border Background="{StaticResource ZwBg}" CornerRadius="12" Padding="14,12" Margin="0,2,0,0">
+                        <StackPanel Spacing="9">
+                            <Grid ColumnSpacing="10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Ellipse x:Name="DotNet" Grid.Column="0" Width="9" Height="9" VerticalAlignment="Center" Fill="{StaticResource ZwMuted}" />
+                                <TextBlock x:Name="NameNet" Grid.Column="1" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource ZwText}" Text="Internet" />
+                                <TextBlock x:Name="ValNet" Grid.Column="2" FontSize="13" Foreground="{StaticResource ZwMuted}" TextAlignment="Right" />
+                            </Grid>
+                            <Grid ColumnSpacing="10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Ellipse x:Name="DotBox" Grid.Column="0" Width="9" Height="9" VerticalAlignment="Center" Fill="{StaticResource ZwMuted}" />
+                                <TextBlock x:Name="NameBox" Grid.Column="1" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource ZwText}" />
+                                <TextBlock x:Name="ValBox" Grid.Column="2" FontSize="13" Foreground="{StaticResource ZwMuted}" TextAlignment="Right" />
+                            </Grid>
+                            <TextBlock x:Name="Msg" FontSize="12" Foreground="{StaticResource ZwMuted}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+
+                    <Button x:Name="RetestBtn" HorizontalAlignment="Stretch" Padding="12,7" />
+
+                    <TextBlock x:Name="CutTitle" Style="{StaticResource ZwTitleStyle}" Margin="0,8,0,0" />
+                    <Grid x:Name="CutButtons" ColumnSpacing="8" RowSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Button x:Name="Cut15" Grid.Row="0" Grid.Column="0" HorizontalAlignment="Stretch" Padding="6,7" />
+                        <Button x:Name="Cut30" Grid.Row="0" Grid.Column="1" HorizontalAlignment="Stretch" Padding="6,7" />
+                        <Button x:Name="Cut60" Grid.Row="0" Grid.Column="2" HorizontalAlignment="Stretch" Padding="6,7" />
+                        <Button x:Name="CutTomorrow" Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" HorizontalAlignment="Stretch" Padding="6,7" />
+                    </Grid>
+                    <StackPanel x:Name="CutActive" Spacing="8" Visibility="Collapsed">
+                        <TextBlock x:Name="CutActiveText" FontSize="13" Foreground="{StaticResource ZwAmber}" TextWrapping="Wrap" />
+                        <Button x:Name="CutCancel" HorizontalAlignment="Stretch" Padding="12,7" />
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+
+        <!-- Right: speeds, then the two lists -->
+        <Grid Grid.Column="1" RowSpacing="16">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <Border Grid.Row="0" Style="{StaticResource ZwCardStyle}">
+                <Grid ColumnSpacing="26">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Spacing="2">
+                        <TextBlock x:Name="DlTitle" Style="{StaticResource ZwTitleStyle}" Foreground="{StaticResource ZwDl}" />
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock x:Name="DlValue" FontSize="38" FontWeight="SemiBold" Foreground="{StaticResource ZwText}" Text="0.00" />
+                            <TextBlock Text="Mbps" FontSize="13" Foreground="{StaticResource ZwMuted}" VerticalAlignment="Bottom" Margin="0,0,0,9" />
+                        </StackPanel>
+                        <controls:Sparkline x:Name="DlSpark" Height="58" Margin="0,6,0,0" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="2">
+                        <TextBlock x:Name="UlTitle" Style="{StaticResource ZwTitleStyle}" Foreground="{StaticResource ZwUl}" />
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock x:Name="UlValue" FontSize="38" FontWeight="SemiBold" Foreground="{StaticResource ZwText}" Text="0.00" />
+                            <TextBlock Text="Mbps" FontSize="13" Foreground="{StaticResource ZwMuted}" VerticalAlignment="Bottom" Margin="0,0,0,9" />
+                        </StackPanel>
+                        <controls:Sparkline x:Name="UlSpark" Height="58" Margin="0,6,0,0" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Grid Grid.Row="1" ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0" Style="{StaticResource ZwCardStyle}">
+                    <Grid RowSpacing="12">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <TextBlock x:Name="AppsTitle" Grid.Row="0" Style="{StaticResource ZwTitleStyle}" />
+                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <controls:RateList x:Name="AppsList" Margin="0,0,10,0" />
+                        </ScrollViewer>
+                    </Grid>
+                </Border>
+
+                <Border Grid.Column="1" Style="{StaticResource ZwCardStyle}">
+                    <Grid RowSpacing="12">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <TextBlock x:Name="ServicesTitle" Grid.Row="0" Style="{StaticResource ZwTitleStyle}" />
+                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <controls:RateList x:Name="ServicesList" Margin="0,0,10,0" />
+                        </ScrollViewer>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>

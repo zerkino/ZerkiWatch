@@ -1,0 +1,71 @@
+using System.Globalization;
+
+namespace ZerkiWatch.Core;
+
+/// <summary>
+/// Command line of ZerkiWatch. Only for tests and screenshots (the normal start has no option):
+/// --demo (invented numbers, nothing is cut), --demo-cut (same, starting with Internet cut), --tab home|perf, --lang xx, --size 1100x720.
+/// </summary>
+public sealed class StartupOptions
+{
+    public bool Demo { get; init; }
+
+    public bool DemoCut { get; init; }
+
+    public string Tab { get; init; } = "home";
+
+    public string? Lang { get; init; }
+
+    public int Width { get; init; } = 1060;
+
+    public int Height { get; init; } = 700;
+
+    public static StartupOptions Parse(IEnumerable<string> args)
+    {
+        bool demo = false, demoCut = false;
+        string tab = "home";
+        string? lang = null;
+        int width = 1060, height = 700;
+        string[] a = args.ToArray();
+        for (int i = 0; i < a.Length; i++)
+        {
+            string arg = a[i];
+            string name = arg;
+            string? value = null;
+            int eq = arg.IndexOf('=');
+            if (arg.StartsWith("--", StringComparison.Ordinal) && eq > 2)
+            {
+                name = arg.Substring(0, eq);
+                value = arg.Substring(eq + 1);
+            }
+            switch (name.ToLowerInvariant())
+            {
+                case "--demo": demo = true; break;
+                case "--demo-cut": demo = true; demoCut = true; break;
+                case "--tab":
+                    value ??= i + 1 < a.Length ? a[++i] : null;
+                    if (value != null) tab = value.Trim().ToLowerInvariant();
+                    break;
+                case "--lang":
+                    value ??= i + 1 < a.Length ? a[++i] : null;
+                    if (!string.IsNullOrWhiteSpace(value)) lang = value.Trim().ToLowerInvariant();
+                    break;
+                case "--size":
+                    value ??= i + 1 < a.Length ? a[++i] : null;
+                    if (value != null)
+                    {
+                        string[] wh = value.ToLowerInvariant().Split('x');
+                        if (wh.Length == 2
+                            && int.TryParse(wh[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int w)
+                            && int.TryParse(wh[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int h))
+                        {
+                            width = Math.Max(640, Math.Min(4000, w));
+                            height = Math.Max(480, Math.Min(3000, h));
+                        }
+                    }
+                    break;
+            }
+        }
+        return new StartupOptions { Demo = demo, DemoCut = demoCut, Tab = tab, Lang = lang, Width = width, Height = height };
+    }
+}

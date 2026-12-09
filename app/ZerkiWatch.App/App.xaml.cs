@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using ZerkiWatch.Core;
@@ -23,7 +24,9 @@ public partial class App : Application
     {
         try
         {
-            _window = new MainWindow();
+            StartupOptions options = StartupOptions.Parse(Environment.GetCommandLineArgs().Skip(1));
+            AppLog.Info("options: demo=" + options.Demo + " demoCut=" + options.DemoCut + " tab=" + options.Tab + " lang=" + (options.Lang ?? "(auto)"));
+            _window = new MainWindow(options);
             _window.Activate();
             AppLog.Info("main window shown");
         }

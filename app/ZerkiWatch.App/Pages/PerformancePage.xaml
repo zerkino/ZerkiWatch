@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="ZerkiWatch.PerformancePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:ZerkiWatch.Controls">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Grid Padding="20,4,20,12" ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Style="{StaticResource ZwCardStyle}">
+                <StackPanel Spacing="8">
+                    <TextBlock x:Name="CpuTitle" Style="{StaticResource ZwTitleStyle}" />
+                    <Grid x:Name="CpuHost" HorizontalAlignment="Center" Margin="0,6,0,2" />
+                    <TextBlock x:Name="CpuLine1" FontSize="13" Foreground="{StaticResource ZwText}" HorizontalAlignment="Center" />
+                    <TextBlock x:Name="CpuLine2" FontSize="12" Foreground="{StaticResource ZwMuted}" HorizontalAlignment="Center" />
+                    <controls:Sparkline x:Name="CpuSpark" Height="70" Margin="0,10,0,0" />
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Column="1" Style="{StaticResource ZwCardStyle}">
+                <StackPanel Spacing="8">
+                    <TextBlock x:Name="RamTitle" Style="{StaticResource ZwTitleStyle}" />
+                    <Grid x:Name="RamHost" HorizontalAlignment="Center" Margin="0,6,0,2" />
+                    <TextBlock x:Name="RamLine1" FontSize="13" Foreground="{StaticResource ZwText}" HorizontalAlignment="Center" />
+                    <TextBlock x:Name="RamLine2" FontSize="12" Foreground="{StaticResource ZwMuted}" HorizontalAlignment="Center" />
+                    <controls:Sparkline x:Name="RamSpark" Height="70" Margin="0,10,0,0" />
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Column="2" Style="{StaticResource ZwCardStyle}">
+                <StackPanel Spacing="6">
+                    <TextBlock x:Name="NetTitle" Style="{StaticResource ZwTitleStyle}" />
+                    <TextBlock x:Name="NetDlTitle" FontSize="12" Foreground="{StaticResource ZwDl}" FontWeight="SemiBold" Margin="0,8,0,0" />
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock x:Name="NetDl" FontSize="30" FontWeight="SemiBold" Foreground="{StaticResource ZwText}" Text="0.00" />
+                        <TextBlock Text="Mbps" FontSize="12" Foreground="{StaticResource ZwMuted}" VerticalAlignment="Bottom" Margin="0,0,0,6" />
+                    </StackPanel>
+                    <TextBlock x:Name="NetUlTitle" FontSize="12" Foreground="{StaticResource ZwUl}" FontWeight="SemiBold" Margin="0,6,0,0" />
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock x:Name="NetUl" FontSize="30" FontWeight="SemiBold" Foreground="{StaticResource ZwText}" Text="0.00" />
+                        <TextBlock Text="Mbps" FontSize="12" Foreground="{StaticResource ZwMuted}" VerticalAlignment="Bottom" Margin="0,0,0,6" />
+                    </StackPanel>
+                    <TextBlock x:Name="NetAdapter" FontSize="12" Foreground="{StaticResource ZwMuted}" TextWrapping="Wrap" Margin="0,14,0,0" />
+                    <TextBlock x:Name="NetLink" FontSize="12" Foreground="{StaticResource ZwMuted}" TextWrapping="Wrap" />
+                    <TextBlock x:Name="NetTotal" FontSize="12" Foreground="{StaticResource ZwMuted}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </ScrollViewer>
+</UserControl>

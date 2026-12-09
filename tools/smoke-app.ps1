@@ -6,7 +6,7 @@ param(
     [Parameter(Mandatory = $true)][string]$Exe,
     [int]$Wait = 15,
     [string]$ShotName = 'main',
-    [string[]]$AppArgs = @()
+    [string]$AppArgs = ''   # one string, split on spaces (a powershell -File call cannot pass an array)
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
@@ -22,9 +22,10 @@ public static class ZwWin {
 $cfg = Join-Path $env:APPDATA 'ZerkiWatch'
 $log = Join-Path $cfg 'app.log'
 if (Test-Path $log) { Remove-Item $log -Force }
-Write-Host ('Starting ' + $Exe + ' ' + ($AppArgs -join ' '))
+$argList = @($AppArgs -split '\s+' | Where-Object { $_ -ne '' })
+Write-Host ('Starting ' + $Exe + ' ' + ($argList -join ' '))
 $wd = Split-Path -Parent $Exe
-if ($AppArgs.Count -gt 0) { $p = Start-Process -FilePath $Exe -ArgumentList $AppArgs -WorkingDirectory $wd -PassThru }
+if ($argList.Count -gt 0) { $p = Start-Process -FilePath $Exe -ArgumentList $argList -WorkingDirectory $wd -PassThru }
 else { $p = Start-Process -FilePath $Exe -WorkingDirectory $wd -PassThru }
 $deadline = (Get-Date).AddSeconds($Wait)
 while (((Get-Date) -lt $deadline) -and (-not $p.HasExited)) { Start-Sleep -Milliseconds 500 }

@@ -9,6 +9,52 @@
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
+
+            <!-- Colors of the PowerShell version (dark theme), so that both versions look alike -->
+            <SolidColorBrush x:Key="ZwBg" Color="#111216" />
+            <SolidColorBrush x:Key="ZwCard" Color="#191B21" />
+            <SolidColorBrush x:Key="ZwBorder" Color="#2C2F38" />
+            <SolidColorBrush x:Key="ZwTrack" Color="#252831" />
+            <SolidColorBrush x:Key="ZwText" Color="#EEF0F4" />
+            <SolidColorBrush x:Key="ZwMuted" Color="#8C929E" />
+            <SolidColorBrush x:Key="ZwGreen" Color="#4ADE80" />
+            <SolidColorBrush x:Key="ZwRed" Color="#FF6358" />
+            <SolidColorBrush x:Key="ZwAmber" Color="#FBBF24" />
+            <SolidColorBrush x:Key="ZwDl" Color="#38BDF8" />
+            <SolidColorBrush x:Key="ZwUl" Color="#F4C45A" />
+            <SolidColorBrush x:Key="ZwCpu" Color="#4ADE80" />
+            <SolidColorBrush x:Key="ZwRam" Color="#2DD4BF" />
+            <SolidColorBrush x:Key="ZwGpu" Color="#F472B6" />
+            <SolidColorBrush x:Key="ZwDsk" Color="#94A3B8" />
+
+            <!-- Buttons: flat, dark (these are the standard WinUI names, so every Button follows) -->
+            <SolidColorBrush x:Key="ButtonBackground" Color="#20232B" />
+            <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#2A2E38" />
+            <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#333845" />
+            <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="#171A1F" />
+            <SolidColorBrush x:Key="ButtonForeground" Color="#EEF0F4" />
+            <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#C9CED8" />
+            <SolidColorBrush x:Key="ButtonForegroundDisabled" Color="#5C6472" />
+            <SolidColorBrush x:Key="ButtonBorderBrush" Color="#2C2F38" />
+            <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#3A3F4B" />
+            <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#3A3F4B" />
+            <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="#20232A" />
+
+            <Style x:Key="ZwCardStyle" TargetType="Border">
+                <Setter Property="Background" Value="{StaticResource ZwCard}" />
+                <Setter Property="BorderBrush" Value="{StaticResource ZwBorder}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="14" />
+                <Setter Property="Padding" Value="18" />
+            </Style>
+
+            <Style x:Key="ZwTitleStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="11.5" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="CharacterSpacing" Value="90" />
+                <Setter Property="Foreground" Value="{StaticResource ZwMuted}" />
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

@@ -29,4 +29,16 @@ public class UnitsTests
         var fr = CultureInfo.GetCultureInfo("fr-FR");
         Assert.Equal("1,50 Mbps", Units.FormatAppRate(1.5, fr));
     }
+
+    [Theory]
+    [InlineData(0, "0 Ko")]
+    [InlineData(1536, "2 Ko")]
+    [InlineData(5 * 1048576.0, "5.0 Mo")]
+    [InlineData(1.5 * 1073741824.0, "1.50 Go")]
+    [InlineData(2.25 * 1099511627776.0, "2.25 To")]
+    public void BytesGetTheUnitOfTheLanguage(double bytes, string expected)
+    {
+        string Unit(string key) => key switch { "unit.k" => "Ko", "unit.m" => "Mo", "unit.g" => "Go", _ => "To" };
+        Assert.Equal(expected, Units.FormatBytes(bytes, Unit, Inv));
+    }
 }
