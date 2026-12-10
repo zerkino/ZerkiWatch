@@ -26,11 +26,13 @@
         <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6" Margin="16,0,16,10">
             <Button x:Name="TabHome" Padding="16,7" CornerRadius="8" BorderThickness="0" FontSize="13" />
             <Button x:Name="TabPerf" Padding="16,7" CornerRadius="8" BorderThickness="0" FontSize="13" />
+            <Button x:Name="TabSettings" Padding="16,7" CornerRadius="8" BorderThickness="0" FontSize="13" />
         </StackPanel>
 
         <Grid Grid.Row="2">
             <local:HomePage x:Name="Home" />
             <local:PerformancePage x:Name="Perf" Visibility="Collapsed" />
+            <local:SettingsPage x:Name="SettingsView" Visibility="Collapsed" />
         </Grid>
 
         <TextBlock x:Name="Footer" Grid.Row="3" FontSize="11.5" Foreground="{StaticResource ZwMuted}" HorizontalAlignment="Center" Margin="16,2,16,10" TextTrimming="CharacterEllipsis" />

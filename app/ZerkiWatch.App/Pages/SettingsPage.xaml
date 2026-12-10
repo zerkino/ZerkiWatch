@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="ZerkiWatch.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Grid Padding="20,4,20,16" ColumnSpacing="16" RowSpacing="16" VerticalAlignment="Top">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- General -->
+            <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource ZwCardStyle}">
+                <StackPanel Spacing="16">
+                    <TextBlock x:Name="GeneralTitle" Style="{StaticResource ZwTitleStyle}" />
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="LangLabel" Grid.Column="0" FontSize="13" Foreground="{StaticResource ZwText}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                        <ComboBox x:Name="LangBox" Grid.Column="1" MinWidth="190" />
+                    </Grid>
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="AutoLabel" Grid.Column="0" FontSize="13" Foreground="{StaticResource ZwText}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                        <ToggleSwitch x:Name="AutoSwitch" Grid.Column="1" OnContent="" OffContent="" MinWidth="0" Margin="0,0,-8,0" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Alerts -->
+            <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource ZwCardStyle}">
+                <StackPanel Spacing="16">
+                    <TextBlock x:Name="AlertsTitle" Style="{StaticResource ZwTitleStyle}" />
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="AlertSpeedLabel" Grid.Column="0" FontSize="13" Foreground="{StaticResource ZwText}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                        <ComboBox x:Name="AlertSpeedBox" Grid.Column="1" MinWidth="120" />
+                        <ToggleSwitch x:Name="AlertSpeedSwitch" Grid.Column="2" OnContent="" OffContent="" MinWidth="0" Margin="0,0,-8,0" />
+                    </Grid>
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="AlertCutLabel" Grid.Column="0" FontSize="13" Foreground="{StaticResource ZwText}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                        <ComboBox x:Name="AlertCutBox" Grid.Column="1" MinWidth="120" />
+                        <ToggleSwitch x:Name="AlertCutSwitch" Grid.Column="2" OnContent="" OffContent="" MinWidth="0" Margin="0,0,-8,0" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Disks that are shown -->
+            <Border Grid.Row="0" Grid.RowSpan="2" Grid.Column="1" Style="{StaticResource ZwCardStyle}">
+                <StackPanel Spacing="12">
+                    <TextBlock x:Name="DisksTitle" Style="{StaticResource ZwTitleStyle}" />
+                    <StackPanel x:Name="DiskChecks" Spacing="2" />
+                    <TextBlock x:Name="NoDisks" FontSize="12.5" Foreground="{StaticResource ZwMuted}" TextWrapping="Wrap" Visibility="Collapsed" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </ScrollViewer>
+</UserControl>

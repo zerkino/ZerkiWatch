@@ -2,3 +2,5 @@
 ui.disk_activity=Activité {0} %
 ui.disk_read=Lecture {0}
 ui.disk_write=Écriture {0}
+ui.tab_settings=Réglages
+err.oldscript=La version script de ZerkiWatch (ZerkiWatch.bat) est encore ouverte.\nFaites un clic droit sur son icône près de l'horloge, puis Quitter, et relancez ce programme.

@@ -2,3 +2,5 @@
 ui.disk_activity=Atividade {0} %
 ui.disk_read=Leitura {0}
 ui.disk_write=Gravação {0}
+ui.tab_settings=Definições
+err.oldscript=A versão script do ZerkiWatch (ZerkiWatch.bat) ainda está aberta.\nClique com o botão direito no ícone dela perto do relógio, escolha Sair e abra este programa novamente.

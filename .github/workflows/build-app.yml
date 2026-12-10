@@ -21,6 +21,7 @@ on:
       - 'app/**'
       - 'lang/**'
       - 'tools/smoke-app.ps1'
+      - 'tools/smoke-instance.ps1'
       - '.github/workflows/build-app.yml'
 permissions:
   contents: write
@@ -55,6 +56,9 @@ jobs:
       - name: Performance tab with the real data (disks, graphics card if there is one)
         shell: powershell
         run: powershell -ExecutionPolicy Bypass -File tools\smoke-app.ps1 -Exe "$PWD\publish\ZerkiWatch.exe" -Wait 12 -ShotName real-perf -AppArgs '--tab perf --lang fr --quit-on-close'
+      - name: One at a time - hidden start, then a second start must wake the first (screenshot)
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File tools\smoke-instance.ps1 -Exe "$PWD\publish\ZerkiWatch.exe" -ShotName instance
       - name: Demo screens (invented numbers, nothing is cut)
         shell: powershell
         run: |
@@ -64,6 +68,8 @@ jobs:
             @('demo-cut',  '--demo-cut --lang fr'),
             @('demo-perf', '--demo --tab perf --lang fr'),
             @('demo-perf-en', '--demo --tab perf --lang en'),
+            @('demo-settings', '--demo --tab settings --lang fr'),
+            @('demo-settings-en', '--demo --tab settings --lang en'),
             @('demo-en',   '--demo --lang en')
           )
           foreach ($c in $shots) {

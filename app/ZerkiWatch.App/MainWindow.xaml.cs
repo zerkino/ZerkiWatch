@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Microsoft.UI;
@@ -13,12 +14,14 @@ using Microsoft.UI.Xaml.Media;
 using Windows.Graphics;
 using WinRT.Interop;
 using ZerkiWatch.Core;
+using ZerkiWatch.Core.Alerts;
 using ZerkiWatch.Core.Config;
 using ZerkiWatch.Core.Diagnostics;
 using ZerkiWatch.Core.Firewall;
 using ZerkiWatch.Core.Localization;
 using ZerkiWatch.Core.Modes;
 using ZerkiWatch.Core.Monitoring;
+using ZerkiWatch.Core.Platform;
 using ZerkiWatch.Tray;
 
 namespace ZerkiWatch;
@@ -42,6 +45,8 @@ public sealed partial class MainWindow : Window
         CutTomorrow,
         CutCancel,
         LangAuto,
+        Settings,
+        Autostart,
         OpenLog,
         Quit,
         LangBase = 100,
@@ -54,13 +59,24 @@ public sealed partial class MainWindow : Window
     private readonly DispatcherQueue _queue;
     private readonly DispatcherQueueTimer _clock;
     private readonly TrayIcon _tray;
+    private readonly AlertEngine _alerts = new();
+    private readonly SingleInstance? _single;
+    private bool _demoAutostart;
     private int _seconds;
     private bool _quitting;
     private bool _hintShown;
 
-    public MainWindow(StartupOptions options)
+    private enum Tab
+    {
+        Home,
+        Perf,
+        Settings,
+    }
+
+    public MainWindow(StartupOptions options, SingleInstance? single = null)
     {
         _options = options;
+        _single = single;
 
         // language first: the pages read their texts while they are built
         _config = ConfigFile.Load(Path.Combine(AppInfo.ConfigDir, "config.txt"));
@@ -72,6 +88,7 @@ public sealed partial class MainWindow : Window
         TitleVersion.Text = AppInfo.Version + (options.Demo ? "   DEMO" : "");
         TabHome.Content = Lang.T("ui.tab_home");
         TabPerf.Content = Lang.T("ui.tab_perf");
+        TabSettings.Content = Lang.T("ui.tab_settings");
 
         SetupWindow();
 
@@ -88,7 +105,10 @@ public sealed partial class MainWindow : Window
         {
             _mode = new ModeController(new WindowsFirewall(), AppInfo.ConfigDir);
             _monitor = new MonitorService { WantedDisks = HardwareSampler.WantedFromConfig(_config) };
+            _alerts.SpeedLimitMbps = _config.GetInt("AlertSpeed", 0, 0, 10000);
+            _alerts.CutMinutes = _config.GetInt("AlertCut", 0, 0, 1440);
         }
+        if (options.Tray) _monitor.Slow = true;   // started hidden near the clock
 
         _tray = new TrayIcon { MenuProvider = BuildTrayMenu };
         _tray.DoubleClicked += ShowMain;
@@ -99,13 +119,42 @@ public sealed partial class MainWindow : Window
             _tray.Balloon("ZerkiWatch", Lang.Tf("bal.cut_timed", until.ToLocalTime().ToString("t", Lang.Culture)), false));
         _mode.TimedCutEnded += (_, _) => _queue.TryEnqueue(() =>
             _tray.Balloon("ZerkiWatch", Lang.T("bal.cut_end"), false));
-        _monitor.Updated += snapshot => _queue.TryEnqueue(() => OnSnapshot(snapshot));
+        _monitor.Updated += snapshot => _queue.TryEnqueue(() =>
+        {
+            CheckAlerts(snapshot);
+            OnSnapshot(snapshot);
+        });
         Home.PowerClicked += () => _ = _mode.ToggleAsync();
         Home.RetestClicked += () => _ = _mode.RetestAsync();
         Home.CutClicked += kind => _ = _mode.StartTimedCutAsync(kind);
-        TabHome.Click += (_, _) => ShowTab(false);
-        TabPerf.Click += (_, _) => ShowTab(true);
-        ShowTab(options.Tab == "perf" || options.Tab == "performance");
+        TabHome.Click += (_, _) => ShowTab(Tab.Home);
+        TabPerf.Click += (_, _) => ShowTab(Tab.Perf);
+        TabSettings.Click += (_, _) => ShowTab(Tab.Settings);
+        SettingsView.LanguageChosen += SetLanguage;
+        SettingsView.AutostartChanged += on => _ = SetAutostartAsync(on);
+        SettingsView.AlertSpeedChanged += v =>
+        {
+            _alerts.SpeedLimitMbps = v;
+            SaveSetting("AlertSpeed", v.ToString());
+        };
+        SettingsView.AlertCutChanged += v =>
+        {
+            _alerts.CutMinutes = v;
+            SaveSetting("AlertCut", v.ToString());
+        };
+        SettingsView.DisksChanged += letters =>
+        {
+            _monitor.WantedDisks = letters;
+            HardwareSampler.WantedToConfig(_config, letters);
+            SaveConfig();
+        };
+        ShowTab(options.Tab switch
+        {
+            "perf" or "performance" => Tab.Perf,
+            "settings" or "set" => Tab.Settings,
+            _ => Tab.Home,
+        });
+        RefreshSettings();
 
         _clock = _queue.CreateTimer();
         _clock.Interval = TimeSpan.FromSeconds(1);
@@ -143,8 +192,12 @@ public sealed partial class MainWindow : Window
             _clock.Stop();
             try { _tray.Dispose(); } catch (Exception ex) { AppLog.Error("stop tray", ex); }
             try { _monitor.Dispose(); } catch (Exception ex) { AppLog.Error("stop monitor", ex); }
+            try { _single?.Dispose(); } catch (Exception ex) { AppLog.Error("stop single instance", ex); }
             AppLog.Info("window closed");
         };
+
+        // a second start of the program asks this one to show its window
+        _single?.ListenForShow(() => _queue.TryEnqueue(ShowMain));
 
         _mode.LoadCached();
         OnModeChanged();
@@ -216,17 +269,21 @@ public sealed partial class MainWindow : Window
         if (!AppWindow.IsVisible) return;   // hidden near the clock: the screens are brought up to date when the window comes back
         Home.ShowMonitor(s);
         Perf.ShowMonitor(s);
+        SettingsView.ShowDrives(s.Hardware.AllDrives, _monitor.WantedDisks ?? s.Hardware.Disks.Select(d => d.Letter).ToList());
         Footer.Text = Lang.Tf("tip.net", s.AdapterName.Length > 0 ? s.AdapterName : Lang.T("tip.net_none"))
             + "   ·   " + Lang.Tf("tip.link", Fmt.Link(s.LinkMbps))
             + "   ·   " + Lang.Tf("tip.total", Fmt.Bytes(s.TotalRxBytes), Fmt.Bytes(s.TotalTxBytes));
     }
 
-    private void ShowTab(bool perf)
+    private void ShowTab(Tab tab)
     {
-        Home.Visibility = perf ? Visibility.Collapsed : Visibility.Visible;
-        Perf.Visibility = perf ? Visibility.Visible : Visibility.Collapsed;
-        StyleTab(TabHome, !perf);
-        StyleTab(TabPerf, perf);
+        Home.Visibility = tab == Tab.Home ? Visibility.Visible : Visibility.Collapsed;
+        Perf.Visibility = tab == Tab.Perf ? Visibility.Visible : Visibility.Collapsed;
+        SettingsView.Visibility = tab == Tab.Settings ? Visibility.Visible : Visibility.Collapsed;
+        StyleTab(TabHome, tab == Tab.Home);
+        StyleTab(TabPerf, tab == Tab.Perf);
+        StyleTab(TabSettings, tab == Tab.Settings);
+        if (tab == Tab.Settings) RefreshSettings();   // the start with Windows may have been changed from elsewhere
     }
 
     private static void StyleTab(Button tab, bool selected)
@@ -264,8 +321,10 @@ public sealed partial class MainWindow : Window
         Lang.Select(code.Length == 0 ? null : code);
         TabHome.Content = Lang.T("ui.tab_home");
         TabPerf.Content = Lang.T("ui.tab_perf");
+        TabSettings.Content = Lang.T("ui.tab_settings");
         Home.ApplyTexts();
         Perf.ApplyTexts();
+        RefreshSettings();
         OnModeChanged();
         OnSnapshot(_monitor.Latest);
     }
@@ -307,6 +366,8 @@ public sealed partial class MainWindow : Window
             new() { Text = Lang.T("menu.cut_timed"), Children = timed },
             TrayMenuItem.Line(),
             new() { Text = Lang.T("menu.language"), Children = languages },
+            new() { Id = (int)Cmd.Settings, Text = Lang.T("menu.settings") },
+            new() { Id = (int)Cmd.Autostart, Text = Lang.T("menu.auto"), Checked = AutostartOn() },
             new() { Id = (int)Cmd.OpenLog, Text = Lang.T("menu.log") },
             TrayMenuItem.Line(),
             new() { Id = (int)Cmd.Quit, Text = Lang.T("menu.quit") },
@@ -332,8 +393,66 @@ public sealed partial class MainWindow : Window
             case Cmd.CutTomorrow: _ = _mode.StartTimedCutAsync(TimedCutKind.TomorrowAt7); break;
             case Cmd.CutCancel: _ = _mode.StartTimedCutAsync(TimedCutKind.Cancel); break;
             case Cmd.LangAuto: SetLanguage(""); break;
+            case Cmd.Settings:
+                ShowMain();
+                ShowTab(Tab.Settings);
+                break;
+            case Cmd.Autostart: _ = SetAutostartAsync(!AutostartOn()); break;
             case Cmd.OpenLog: OpenLog(); break;
             case Cmd.Quit: Quit(); break;
+        }
+    }
+
+    private bool AutostartOn() => _options.Demo ? _demoAutostart : Autostart.IsEnabled();
+
+    private void RefreshSettings()
+    {
+        SettingsView.Load(_config.Get("Lang"), AutostartOn(), _alerts.SpeedLimitMbps, _alerts.CutMinutes);
+    }
+
+    /// <summary>Turns the start with Windows on or off (the demo only pretends).</summary>
+    private async Task SetAutostartAsync(bool on)
+    {
+        if (_options.Demo)
+        {
+            _demoAutostart = on;
+        }
+        else
+        {
+            string? error = await Task.Run(() => Autostart.Set(on));
+            if (error != null)
+            {
+                AppLog.Info("start with Windows: " + error);
+                _tray.Balloon("ZerkiWatch", Lang.Tf("bal.autostart_fail", error), true);
+            }
+        }
+        SettingsView.ShowAutostart(AutostartOn());
+    }
+
+    private void SaveSetting(string key, string value)
+    {
+        _config.Set(key, value);
+        SaveConfig();
+    }
+
+    private void SaveConfig()
+    {
+        if (!_options.Demo) _config.Save();
+    }
+
+    /// <summary>The two optional alerts: traffic too high for 10 seconds, Internet cut for too long.</summary>
+    private void CheckAlerts(MonitorSnapshot s)
+    {
+        string top = s.Apps.Count > 0 ? s.Apps[0].Name : "";
+        foreach (Alert a in _alerts.Check(s.DlMbps + s.UlMbps, top, _mode.Mode == NetMode.Local, _mode.CutUntilUtc != null, DateTime.UtcNow))
+        {
+            string text = a.Kind == AlertKind.Cut
+                ? Lang.Tf("bal.alert_cut", a.Minutes)
+                : a.App.Length > 0
+                    ? Lang.Tf("bal.alert_speed_app", a.Mbps.ToString("0", Lang.Culture), a.App)
+                    : Lang.Tf("bal.alert_speed", a.Mbps.ToString("0", Lang.Culture));
+            AppLog.Info("alert: " + text);
+            _tray.Balloon("ZerkiWatch", text, true);
         }
     }
 

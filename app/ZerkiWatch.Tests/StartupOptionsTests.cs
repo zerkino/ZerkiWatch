@@ -54,4 +54,12 @@ public class StartupOptionsTests
         Assert.Equal(4000, big.Width);
         Assert.Equal(480, big.Height);
     }
+
+    [Fact]
+    public void TheStartWithWindowsLaunchesHiddenNearTheClock()
+    {
+        Assert.False(StartupOptions.Parse(Array.Empty<string>()).Tray);
+        Assert.True(StartupOptions.Parse(new[] { "tray" }).Tray);
+        Assert.True(StartupOptions.Parse(new[] { "--tray", "--lang", "fr" }).Tray);
+    }
 }
