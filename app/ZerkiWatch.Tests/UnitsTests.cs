@@ -41,4 +41,16 @@ public class UnitsTests
         string Unit(string key) => key switch { "unit.k" => "Ko", "unit.m" => "Mo", "unit.g" => "Go", _ => "To" };
         Assert.Equal(expected, Units.FormatBytes(bytes, Unit, Inv));
     }
+
+    [Theory]
+    [InlineData(301.4, 465.7, "301 / 466 Go")]
+    [InlineData(0, 931.6, "0 / 932 Go")]
+    [InlineData(1262.0, 1862.6, "1.2 / 1.8 To")]
+    [InlineData(1024.0, 1024.0, "1.0 / 1.0 To")]
+    public void DiskSpaceShowsGoBelowOneTeraAndToAbove(double usedGiB, double totalGiB, string expected)
+    {
+        string Unit(string key) => key switch { "unit.k" => "Ko", "unit.m" => "Mo", "unit.g" => "Go", _ => "To" };
+        double gib = 1073741824.0;
+        Assert.Equal(expected, Units.FormatDiskPair(usedGiB * gib, totalGiB * gib, Unit, Inv));
+    }
 }

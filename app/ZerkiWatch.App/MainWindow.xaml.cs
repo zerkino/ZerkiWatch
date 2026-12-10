@@ -87,7 +87,7 @@ public sealed partial class MainWindow : Window
         else
         {
             _mode = new ModeController(new WindowsFirewall(), AppInfo.ConfigDir);
-            _monitor = new MonitorService();
+            _monitor = new MonitorService { WantedDisks = HardwareSampler.WantedFromConfig(_config) };
         }
 
         _tray = new TrayIcon { MenuProvider = BuildTrayMenu };
@@ -132,6 +132,11 @@ public sealed partial class MainWindow : Window
                 _hintShown = true;
                 _tray.Balloon("ZerkiWatch", Lang.T("bal.minimized"), false);
             }
+        };
+        // hidden near the clock: nothing to draw, and the slow measures (graphics card, disks) can wait
+        AppWindow.Changed += (sender, args) =>
+        {
+            if (args.DidVisibilityChange) _monitor.Slow = !sender.IsVisible;
         };
         Closed += (_, _) =>
         {
@@ -208,6 +213,7 @@ public sealed partial class MainWindow : Window
 
     private void OnSnapshot(MonitorSnapshot s)
     {
+        if (!AppWindow.IsVisible) return;   // hidden near the clock: the screens are brought up to date when the window comes back
         Home.ShowMonitor(s);
         Perf.ShowMonitor(s);
         Footer.Text = Lang.Tf("tip.net", s.AdapterName.Length > 0 ? s.AdapterName : Lang.T("tip.net_none"))
@@ -239,6 +245,7 @@ public sealed partial class MainWindow : Window
             if (AppWindow.Presenter is OverlappedPresenter p && p.State == OverlappedPresenterState.Minimized) p.Restore();
             Activate();
             SetForegroundWindow(WindowNative.GetWindowHandle(this));
+            OnSnapshot(_monitor.Latest);
         }
         catch (Exception ex) { AppLog.Error("show window", ex); }
     }

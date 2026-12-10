@@ -39,4 +39,14 @@ public static class Units
         if (bytes >= Mb) return (bytes / Mb).ToString("0.0", provider) + " " + unit("unit.m");
         return (bytes / Kb).ToString("0", provider) + " " + unit("unit.k");
     }
+
+    /// <summary>Space of a disk as the PowerShell version shows it: "301 / 466 Go", or with one decimal from 1 To: "1.2 / 1.8 To" (port of Format-DiskPair).</summary>
+    public static string FormatDiskPair(double used, double total, Func<string, string> unit, IFormatProvider? provider = null)
+    {
+        provider ??= CultureInfo.CurrentCulture;
+        const double Gb = 1024.0 * 1024.0 * 1024.0;
+        const double Tb = Gb * 1024.0;
+        if (total >= Tb) return (used / Tb).ToString("0.0", provider) + " / " + (total / Tb).ToString("0.0", provider) + " " + unit("unit.t");
+        return (used / Gb).ToString("0", provider) + " / " + (total / Gb).ToString("0", provider) + " " + unit("unit.g");
+    }
 }

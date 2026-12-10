@@ -6,49 +6,85 @@
     xmlns:controls="using:ZerkiWatch.Controls">
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <Grid Padding="20,4,20,12" ColumnSpacing="16" VerticalAlignment="Top">
+        <Grid Padding="20,4,20,16" ColumnSpacing="16" RowSpacing="16" VerticalAlignment="Top">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
 
-            <Border Grid.Column="0" Style="{StaticResource ZwCardStyle}">
-                <StackPanel Spacing="8">
+            <!-- Processor -->
+            <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource ZwCardStyle}">
+                <StackPanel Spacing="6">
                     <TextBlock x:Name="CpuTitle" Style="{StaticResource ZwTitleStyle}" />
-                    <Grid x:Name="CpuHost" HorizontalAlignment="Center" Margin="0,6,0,2" />
-                    <TextBlock x:Name="CpuLine1" FontSize="13" Foreground="{StaticResource ZwText}" HorizontalAlignment="Center" />
-                    <TextBlock x:Name="CpuLine2" FontSize="12" Foreground="{StaticResource ZwMuted}" HorizontalAlignment="Center" />
-                    <controls:Sparkline x:Name="CpuSpark" Height="120" Margin="0,12,0,0" />
+                    <Grid x:Name="CpuHost" HorizontalAlignment="Center" Margin="0,6,0,4" />
+                    <TextBlock x:Name="CpuLine1" FontSize="13" Foreground="{StaticResource ZwText}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+                    <TextBlock x:Name="CpuLine2" FontSize="12" Foreground="{StaticResource ZwMuted}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+                    <controls:Sparkline x:Name="CpuSpark" Height="52" Margin="0,8,0,0" />
                 </StackPanel>
             </Border>
 
-            <Border Grid.Column="1" Style="{StaticResource ZwCardStyle}">
-                <StackPanel Spacing="8">
+            <!-- Memory -->
+            <Border Grid.Row="0" Grid.Column="1" Style="{StaticResource ZwCardStyle}">
+                <StackPanel Spacing="6">
                     <TextBlock x:Name="RamTitle" Style="{StaticResource ZwTitleStyle}" />
-                    <Grid x:Name="RamHost" HorizontalAlignment="Center" Margin="0,6,0,2" />
-                    <TextBlock x:Name="RamLine1" FontSize="13" Foreground="{StaticResource ZwText}" HorizontalAlignment="Center" />
-                    <TextBlock x:Name="RamLine2" FontSize="12" Foreground="{StaticResource ZwMuted}" HorizontalAlignment="Center" />
-                    <controls:Sparkline x:Name="RamSpark" Height="120" Margin="0,12,0,0" />
+                    <Grid x:Name="RamHost" HorizontalAlignment="Center" Margin="0,6,0,4" />
+                    <TextBlock x:Name="RamLine1" FontSize="13" Foreground="{StaticResource ZwText}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+                    <TextBlock x:Name="RamLine2" FontSize="12" Foreground="{StaticResource ZwMuted}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+                    <controls:Sparkline x:Name="RamSpark" Height="52" Margin="0,8,0,0" />
                 </StackPanel>
             </Border>
 
-            <Border Grid.Column="2" Style="{StaticResource ZwCardStyle}">
+            <!-- Graphics card -->
+            <Border Grid.Row="0" Grid.Column="2" Style="{StaticResource ZwCardStyle}">
+                <StackPanel Spacing="6">
+                    <TextBlock x:Name="GpuTitle" Style="{StaticResource ZwTitleStyle}" />
+                    <Grid x:Name="GpuHost" HorizontalAlignment="Center" Margin="0,6,0,4" />
+                    <TextBlock x:Name="GpuLine1" FontSize="13" Foreground="{StaticResource ZwText}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="GpuLine2" FontSize="12" Foreground="{StaticResource ZwMuted}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+                    <controls:Sparkline x:Name="GpuSpark" Height="52" Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- Network -->
+            <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource ZwCardStyle}">
                 <StackPanel Spacing="6">
                     <TextBlock x:Name="NetTitle" Style="{StaticResource ZwTitleStyle}" />
-                    <TextBlock x:Name="NetDlTitle" FontSize="12" Foreground="{StaticResource ZwDl}" FontWeight="SemiBold" Margin="0,8,0,0" />
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <TextBlock x:Name="NetDl" FontSize="30" FontWeight="SemiBold" Foreground="{StaticResource ZwText}" Text="0.00" />
-                        <TextBlock Text="Mbps" FontSize="12" Foreground="{StaticResource ZwMuted}" VerticalAlignment="Bottom" Margin="0,0,0,6" />
-                    </StackPanel>
-                    <TextBlock x:Name="NetUlTitle" FontSize="12" Foreground="{StaticResource ZwUl}" FontWeight="SemiBold" Margin="0,6,0,0" />
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <TextBlock x:Name="NetUl" FontSize="30" FontWeight="SemiBold" Foreground="{StaticResource ZwText}" Text="0.00" />
-                        <TextBlock Text="Mbps" FontSize="12" Foreground="{StaticResource ZwMuted}" VerticalAlignment="Bottom" Margin="0,0,0,6" />
-                    </StackPanel>
-                    <TextBlock x:Name="NetAdapter" FontSize="12" Foreground="{StaticResource ZwMuted}" TextWrapping="Wrap" Margin="0,14,0,0" />
+                    <Grid ColumnSpacing="12" Margin="0,8,0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock x:Name="NetDlTitle" FontSize="11.5" Foreground="{StaticResource ZwDl}" FontWeight="SemiBold" />
+                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                <TextBlock x:Name="NetDl" FontSize="26" FontWeight="SemiBold" Foreground="{StaticResource ZwText}" Text="0.00" />
+                                <TextBlock Text="Mbps" FontSize="11.5" Foreground="{StaticResource ZwMuted}" VerticalAlignment="Bottom" Margin="0,0,0,5" />
+                            </StackPanel>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock x:Name="NetUlTitle" FontSize="11.5" Foreground="{StaticResource ZwUl}" FontWeight="SemiBold" />
+                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                <TextBlock x:Name="NetUl" FontSize="26" FontWeight="SemiBold" Foreground="{StaticResource ZwText}" Text="0.00" />
+                                <TextBlock Text="Mbps" FontSize="11.5" Foreground="{StaticResource ZwMuted}" VerticalAlignment="Bottom" Margin="0,0,0,5" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock x:Name="NetAdapter" FontSize="12" Foreground="{StaticResource ZwMuted}" TextWrapping="Wrap" />
                     <TextBlock x:Name="NetLink" FontSize="12" Foreground="{StaticResource ZwMuted}" TextWrapping="Wrap" />
                     <TextBlock x:Name="NetTotal" FontSize="12" Foreground="{StaticResource ZwMuted}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <!-- Disks -->
+            <Border Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource ZwCardStyle}">
+                <StackPanel Spacing="12">
+                    <TextBlock x:Name="DiskTitle" Style="{StaticResource ZwTitleStyle}" />
+                    <Grid x:Name="DiskHost" />
                 </StackPanel>
             </Border>
         </Grid>

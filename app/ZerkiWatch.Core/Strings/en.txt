@@ -1,0 +1,4 @@
+# Texts that only the C# version uses (same format as lang\*.txt)
+ui.disk_activity=Activity {0} %
+ui.disk_read=Read {0}
+ui.disk_write=Write {0}

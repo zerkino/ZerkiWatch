@@ -19,6 +19,9 @@ public sealed class DemoMonitor : IMonitorSource
     private readonly Random _rnd = new(42);
     private readonly List<double> _histDl = new();
     private readonly List<double> _histUl = new();
+    private readonly List<double> _histCpu = new();
+    private readonly List<double> _histRam = new();
+    private readonly List<double> _histGpu = new();
     private Timer? _timer;
     private double _phase;
     private double _rx, _tx;
@@ -27,9 +30,13 @@ public sealed class DemoMonitor : IMonitorSource
 
     public event Action<MonitorSnapshot>? Updated;
 
+    public bool Slow { get; set; }
+
+    public IReadOnlyList<string>? WantedDisks { get; set; }
+
     public void Start()
     {
-        lock (_lock) { for (int i = 0; i < 40; i++) Compute(); }
+        lock (_lock) { for (int i = 0; i < 60; i++) Compute(); }
         _timer ??= new Timer(_ => Step(), null, 1000, 1000);
     }
 
@@ -67,6 +74,10 @@ public sealed class DemoMonitor : IMonitorSource
         var svcs = DemoServices.Select((n, i) => new AppRow(Name(n), Math.Round(dl * 0.03 / (i + 1) + 0.0004, 6))).OrderByDescending(a => a.Mbps).ToList();
         double cpu = 34 + 22 * Math.Sin(_phase * 0.7) + _rnd.NextDouble() * 5;
         double ram = 61 + 4 * Math.Sin(_phase * 0.2);
+        double gpu = 41 + 24 * Math.Sin(_phase * 0.55 + 2) + _rnd.NextDouble() * 6;
+        Keep(_histCpu, cpu);
+        Keep(_histRam, ram);
+        Keep(_histGpu, gpu);
         var snap = new MonitorSnapshot
         {
             TimeUtc = DateTime.UtcNow,
@@ -85,8 +96,47 @@ public sealed class DemoMonitor : IMonitorSource
             RamPercent = ram,
             RamUsedBytes = (long)(ram / 100 * 32L * 1024 * 1024 * 1024),
             RamTotalBytes = 32L * 1024 * 1024 * 1024,
+            HistCpu = _histCpu.ToArray(),
+            HistRam = _histRam.ToArray(),
+            HistGpu = _histGpu.ToArray(),
+            Hardware = DemoHardware(gpu),
         };
         Latest = snap;
         return snap;
+    }
+
+    private const double GiB = 1024.0 * 1024 * 1024;
+
+    private static void Keep(List<double> list, double v)
+    {
+        list.Add(v);
+        while (list.Count > 60) list.RemoveAt(0);
+    }
+
+    private static string Pick(string fr, string en) => Lang.Code == "fr" ? fr : en;
+
+    private HardwareSample DemoHardware(double gpu)
+    {
+        double vram = (3.1 + 0.6 * Math.Sin(_phase * 0.15)) * GiB;
+        var all = new List<DiskInfo>
+        {
+            new("C:", "Windows", false, (long)(465.7 * GiB), (long)(301.4 * GiB), true, Math.Max(0, 9 + 8 * Math.Sin(_phase * 1.3) + _rnd.NextDouble() * 4), 38e6 + 14e6 * Math.Sin(_phase * 1.1), 12e6 + 6e6 * Math.Sin(_phase * 0.9)),
+            new("D:", Pick("Jeux", "Games"), false, (long)(1862.6 * GiB), (long)(1262.0 * GiB), true, 1.5 + _rnd.NextDouble() * 3, 4.2e6 + 2e6 * Math.Sin(_phase * 0.6), 0.3e6),
+            new("F:", Pick("Donn\u00e9es", "Data"), false, (long)(931.5 * GiB), (long)(864.0 * GiB), true, 0, 0, 0),
+        };
+        var removable = new DriveEntry("E:", "USB", true, (long)(58.4 * GiB));
+        var drives = all.Select(d => new DriveEntry(d.Letter, d.Label, d.Removable, d.TotalBytes)).Append(removable).OrderBy(d => d.Letter, StringComparer.Ordinal).ToList();
+        IReadOnlyList<string>? want = WantedDisks;
+        IReadOnlyList<DiskInfo> shown = want == null ? all : want.Select(l => all.FirstOrDefault(d => d.Letter == l)).Where(d => d != null).Select(d => d!).ToList();
+        return new HardwareSample
+        {
+            GpuAvailable = true,
+            GpuPercent = Math.Max(0, Math.Min(100, gpu)),
+            GpuName = "NVIDIA GeForce RTX 4070",
+            VramUsedBytes = vram,
+            VramTotalBytes = 12 * GiB,
+            Disks = shown,
+            AllDrives = drives,
+        };
     }
 }

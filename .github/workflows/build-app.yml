@@ -52,6 +52,9 @@ jobs:
       - name: Start the application with the real data (screenshot + log)
         shell: powershell
         run: powershell -ExecutionPolicy Bypass -File tools\smoke-app.ps1 -Exe "$PWD\publish\ZerkiWatch.exe" -ShotName real -AppArgs '--lang fr --quit-on-close'
+      - name: Performance tab with the real data (disks, graphics card if there is one)
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File tools\smoke-app.ps1 -Exe "$PWD\publish\ZerkiWatch.exe" -Wait 12 -ShotName real-perf -AppArgs '--tab perf --lang fr --quit-on-close'
       - name: Demo screens (invented numbers, nothing is cut)
         shell: powershell
         run: |
@@ -60,6 +63,7 @@ jobs:
             @('demo-home', '--demo --lang fr'),
             @('demo-cut',  '--demo-cut --lang fr'),
             @('demo-perf', '--demo --tab perf --lang fr'),
+            @('demo-perf-en', '--demo --tab perf --lang en'),
             @('demo-en',   '--demo --lang en')
           )
           foreach ($c in $shots) {

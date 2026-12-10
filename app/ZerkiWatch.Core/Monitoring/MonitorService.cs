@@ -13,8 +13,12 @@ public sealed class MonitorService : IMonitorSource
     private readonly EtwMonitor _etw = new();
     private readonly ProcessNames _names = new();
     private readonly AppUsage _usage = new();
+    private readonly HardwareSampler _hw = new();
     private readonly List<double> _histDl = new();
     private readonly List<double> _histUl = new();
+    private readonly List<double> _histCpu = new();
+    private readonly List<double> _histRam = new();
+    private readonly List<double> _histGpu = new();
     private IReadOnlyDictionary<int, List<string>> _services = new Dictionary<int, List<string>>();
     private DateTime _servicesAt = DateTime.MinValue;
     private CancellationTokenSource? _cts;
@@ -31,10 +35,25 @@ public sealed class MonitorService : IMonitorSource
 
     public EtwMonitor Etw => _etw;
 
+    public HardwareSampler Hardware => _hw;
+
+    public bool Slow
+    {
+        get => _hw.Slow;
+        set => _hw.Slow = value;
+    }
+
+    public IReadOnlyList<string>? WantedDisks
+    {
+        get => _hw.Wanted;
+        set => _hw.Wanted = value;
+    }
+
     public void Start()
     {
         if (_loop != null) return;
         _etw.Start();
+        _hw.Start();
         _cts = new CancellationTokenSource();
         CancellationToken ct = _cts.Token;
         _loop = Task.Run(() => Loop(ct));
@@ -46,6 +65,7 @@ public sealed class MonitorService : IMonitorSource
         try { _loop?.Wait(3000); } catch { }
         _loop = null;
         _etw.Stop();
+        _hw.Stop();
     }
 
     public void Dispose() => Stop();
@@ -81,6 +101,11 @@ public sealed class MonitorService : IMonitorSource
         _usage.Update(snap, _names.Label, _services, Lang.T("app.system"), Lang.T("app.others"), nowUtc);
 
         (long ramUsed, long ramTotal, double ramPct) = _sys.Memory();
+        double cpu = _sys.CpuPercent();
+        HardwareSample hw = _hw.Latest;
+        Push(_histCpu, cpu, 60);
+        Push(_histRam, ramPct, 60);
+        Push(_histGpu, hw.GpuAvailable ? hw.GpuPercent : 0, 60);
         var s = new MonitorSnapshot
         {
             TimeUtc = nowUtc,
@@ -95,19 +120,23 @@ public sealed class MonitorService : IMonitorSource
             Apps = _usage.Apps,
             Services = _usage.Services,
             EtwStatus = _etw.Status,
-            CpuPercent = _sys.CpuPercent(),
+            CpuPercent = cpu,
             RamPercent = ramPct,
             RamUsedBytes = ramUsed,
             RamTotalBytes = ramTotal,
+            HistCpu = _histCpu.ToArray(),
+            HistRam = _histRam.ToArray(),
+            HistGpu = _histGpu.ToArray(),
+            Hardware = hw,
         };
         Latest = s;
         Updated?.Invoke(s);
         return s;
     }
 
-    private static void Push(List<double> list, double v)
+    private static void Push(List<double> list, double v, int keep = 40)
     {
         list.Add(v);
-        while (list.Count > 40) list.RemoveAt(0);
+        while (list.Count > keep) list.RemoveAt(0);
     }
 }

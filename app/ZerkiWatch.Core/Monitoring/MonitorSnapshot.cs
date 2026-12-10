@@ -38,6 +38,16 @@ public sealed record MonitorSnapshot
     public long RamUsedBytes { get; init; }
 
     public long RamTotalBytes { get; init; }
+
+    /// <summary>The last 60 processor, memory and graphics-card loads in percent (oldest first): the curves are full as soon as the window opens.</summary>
+    public IReadOnlyList<double> HistCpu { get; init; } = Array.Empty<double>();
+
+    public IReadOnlyList<double> HistRam { get; init; } = Array.Empty<double>();
+
+    public IReadOnlyList<double> HistGpu { get; init; } = Array.Empty<double>();
+
+    /// <summary>Graphics card and disks.</summary>
+    public HardwareSample Hardware { get; init; } = HardwareSample.Empty;
 }
 
 /// <summary>Where the numbers come from: the real measures, or invented ones for the demo.</summary>
@@ -50,4 +60,10 @@ public interface IMonitorSource : IDisposable
     void Start();
 
     void Stop();
+
+    /// <summary>True while no window is shown: the slow measures (graphics card, disks) are taken less often.</summary>
+    bool Slow { get; set; }
+
+    /// <summary>The disks to show as letters ("C:"), or null for the first fixed disks.</summary>
+    IReadOnlyList<string>? WantedDisks { get; set; }
 }
