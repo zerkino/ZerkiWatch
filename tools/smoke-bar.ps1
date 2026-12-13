@@ -92,11 +92,38 @@ $xMode = $bar.Left + 40
 $xDl = $bar.Left + 200
 $xGauge = $bar.Left + 520
 
-# 1. hover: tooltip
+# 0. no frame: the whole window must be the client area (a title bar or a border would take pixels of the content)
+function ReadLog() {
+    try {
+        $fs = [System.IO.File]::Open($log, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+        $sr = New-Object System.IO.StreamReader($fs)
+        $text = $sr.ReadToEnd()
+        $sr.Close()
+        return $text
+    } catch { return '' }
+}
+$text = ReadLog
+if ($text -match 'floating window state: ZerkiWatch - bar .*?window=(\d+)x(\d+) client=(\d+)x(\d+)') {
+    Write-Host ('window ' + $Matches[1] + 'x' + $Matches[2] + ', client ' + $Matches[3] + 'x' + $Matches[4])
+    Check (($Matches[1] -eq $Matches[3]) -and ($Matches[2] -eq $Matches[4])) 'no frame around the bar: the window and its client area have the same size'
+} else {
+    Check $false 'the log tells the size of the window and of its client area'
+}
+Check (-not ($text -match 'the frame came back')) 'the window system does not give a frame back to the bar'
+
+# 1. hover: one tooltip on each kind of part (RAM gauge, download, mode), photographed close up
+[ZwInput]::Move($xGauge - 30, $y)
+[ZwInput]::Move($xGauge, $y + 1)
+Start-Sleep -Seconds 2
+Write-ZwShot 'bar-tip-ram' $p.Id 'ZerkiWatch - bar' 2 60
 [ZwInput]::Move($xDl - 30, $y)
 [ZwInput]::Move($xDl, $y + 1)
-Start-Sleep -Seconds 3
-Write-ZwShot 'bar-tip' $p.Id '*'
+Start-Sleep -Seconds 2
+Write-ZwShot 'bar-tip-dl' $p.Id 'ZerkiWatch - bar' 2 60
+[ZwInput]::Move($xMode - 20, $y)
+[ZwInput]::Move($xMode, $y + 1)
+Start-Sleep -Seconds 2
+Write-ZwShot 'bar-tip-mode' $p.Id 'ZerkiWatch - bar' 2 60
 
 # 2. right click: menu (the focus must come back to where it was when the menu is closed)
 $fg = [ZwInput]::GetForegroundWindow()

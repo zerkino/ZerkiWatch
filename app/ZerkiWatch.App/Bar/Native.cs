@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 
 namespace ZerkiWatch.Bar;
@@ -6,10 +7,19 @@ namespace ZerkiWatch.Bar;
 /// <summary>The few Windows calls that the floating windows need (plain calls, no extra library).</summary>
 internal static class Native
 {
+    private const int GwlWndProc = -4;
     private const int GwlStyle = -16;
     private const int GwlExStyle = -20;
+    private const long WsPopup = 0x80000000L;
     private const long WsCaption = 0x00C00000L;
     private const long WsThickFrame = 0x00040000L;
+    private const long WsSysMenu = 0x00080000L;
+    private const long WsMinimizeBox = 0x00020000L;
+    private const long WsMaximizeBox = 0x00010000L;
+    private const uint WmNcDestroy = 0x0082;
+    private const uint WmNcCalcSize = 0x0083;
+    private const uint WmNcPaint = 0x0085;
+    private const uint WmNcActivate = 0x0086;
     private const long WsExDlgModalFrame = 0x00000001L;
     private const long WsExToolWindow = 0x00000080L;
     private const long WsExWindowEdge = 0x00000100L;
@@ -69,6 +79,17 @@ internal static class Native
     private static extern bool GetWindowRect(IntPtr hwnd, out Rect rect);
 
     [DllImport("user32.dll")]
+    private static extern bool GetClientRect(IntPtr hwnd, out Rect rect);
+
+    private delegate IntPtr WindowProc(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll", EntryPoint = "CallWindowProcW")]
+    private static extern IntPtr CallWindowProc(IntPtr previous, IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll", EntryPoint = "DefWindowProcW")]
+    private static extern IntPtr DefWindowProc(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll")]
     private static extern uint GetDpiForWindow(IntPtr hwnd);
 
     [DllImport("user32.dll")]
@@ -95,20 +116,113 @@ internal static class Native
         return dpi == 0 ? 1.0 : dpi / 96.0;
     }
 
+    // The window procedures that were in place before ours, by window (the program lives as long as these windows).
+    private static readonly Dictionary<IntPtr, IntPtr> Previous = new();
+    private static readonly WindowProc NoFrameProc = NoFrame;
+
     /// <summary>
     /// No button in the taskbar, no place in Alt+Tab, and a click on the window never takes the focus away from the program in use.
-    /// No frame of any kind either (some Windows setups would draw a raised edge around a window that has lost its title bar).
+    /// No frame of any kind either: the Windows setup of the robot drew a raised edge of 3 pixels around a window that had lost its title bar
+    /// (and took 3 pixels of the content on each side), so the window styles are removed and the frame is also refused at its root.
     /// </summary>
     public static void MakeToolWindow(IntPtr hwnd)
     {
-        long ex = GetWindowLongPtr(hwnd, GwlExStyle).ToInt64();
+        long ex = GetWindowLongPtr(hwnd, GwlExStyle).ToInt64() & 0xFFFFFFFFL;
         ex |= WsExToolWindow | WsExNoActivate;
+        SetWindowLongPtr(hwnd, GwlExStyle, new IntPtr(unchecked((int)(uint)ex)));
+        try
+        {
+            IntPtr mine = Marshal.GetFunctionPointerForDelegate(NoFrameProc);
+            IntPtr old = SetWindowLongPtr(hwnd, GwlWndProc, mine);
+            if (old != IntPtr.Zero && old != mine)
+            {
+                lock (Previous) Previous[hwnd] = old;
+            }
+        }
+        catch (Exception)
+        {
+            // without it the window styles below are the only protection
+        }
+        StripFrame(hwnd);
+    }
+
+    /// <summary>Takes the frame styles away (title bar, sizing border, edges) and tells the window to recompute its frame.</summary>
+    private static void StripFrame(IntPtr hwnd)
+    {
+        long ex = GetWindowLongPtr(hwnd, GwlExStyle).ToInt64() & 0xFFFFFFFFL;
         ex &= ~(WsExDlgModalFrame | WsExWindowEdge | WsExClientEdge | WsExStaticEdge);
-        SetWindowLongPtr(hwnd, GwlExStyle, new IntPtr(ex));
-        long style = GetWindowLongPtr(hwnd, GwlStyle).ToInt64();
-        style &= ~(WsCaption | WsThickFrame);
-        SetWindowLongPtr(hwnd, GwlStyle, new IntPtr(style));
+        SetWindowLongPtr(hwnd, GwlExStyle, new IntPtr(unchecked((int)(uint)ex)));
+        long style = GetWindowLongPtr(hwnd, GwlStyle).ToInt64() & 0xFFFFFFFFL;
+        style &= ~(WsCaption | WsThickFrame | WsSysMenu | WsMinimizeBox | WsMaximizeBox);
+        style |= WsPopup;
+        SetWindowLongPtr(hwnd, GwlStyle, new IntPtr(unchecked((int)(uint)style)));
         SetWindowPos(hwnd, IntPtr.Zero, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoZOrder | SwpNoActivate | SwpFrameChanged);
+    }
+
+    /// <summary>True (and fixed) when the window system has given a title bar or a sizing border back to the window.</summary>
+    public static bool FrameCameBack(IntPtr hwnd)
+    {
+        try
+        {
+            long style = GetWindowLongPtr(hwnd, GwlStyle).ToInt64() & 0xFFFFFFFFL;
+            if ((style & (WsCaption | WsThickFrame)) == 0) return false;
+            StripFrame(hwnd);
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Styles and sizes of the window, for the log ("window" is the whole window, "client" the part that holds the content: they must be the same).</summary>
+    public static string Describe(IntPtr hwnd)
+    {
+        try
+        {
+            long style = GetWindowLongPtr(hwnd, GwlStyle).ToInt64() & 0xFFFFFFFFL;
+            long ex = GetWindowLongPtr(hwnd, GwlExStyle).ToInt64() & 0xFFFFFFFFL;
+            GetWindowRect(hwnd, out Rect w);
+            GetClientRect(hwnd, out Rect c);
+            return "style=0x" + style.ToString("X8") + " exstyle=0x" + ex.ToString("X8")
+                + " window=" + (w.Right - w.Left) + "x" + (w.Bottom - w.Top)
+                + " client=" + (c.Right - c.Left) + "x" + (c.Bottom - c.Top);
+        }
+        catch (Exception)
+        {
+            return "unknown";
+        }
+    }
+
+    /// <summary>Window procedure placed in front of the one of the window: the whole window is the client area, nothing is drawn around it.</summary>
+    private static IntPtr NoFrame(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam)
+    {
+        IntPtr previous;
+        lock (Previous)
+        {
+            if (!Previous.TryGetValue(hwnd, out previous)) previous = IntPtr.Zero;
+        }
+        try
+        {
+            switch (message)
+            {
+                case WmNcCalcSize:
+                    return IntPtr.Zero;   // no border: the client area is the whole window
+                case WmNcPaint:
+                    return IntPtr.Zero;   // and nothing to draw around it
+                case WmNcActivate:
+                    lParam = new IntPtr(-1);   // do not repaint the frame when the window is (de)activated
+                    break;
+                case WmNcDestroy:
+                    lock (Previous) Previous.Remove(hwnd);
+                    break;
+            }
+            return previous == IntPtr.Zero ? DefWindowProc(hwnd, message, wParam, lParam) : CallWindowProc(previous, hwnd, message, wParam, lParam);
+        }
+        catch (Exception)
+        {
+            return DefWindowProc(hwnd, message, wParam, lParam);
+        }
     }
 
     /// <summary>Left edge of the notification area of the taskbar (icons and clock) on the main screen, in pixels; null when Windows does not tell.</summary>

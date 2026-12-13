@@ -243,7 +243,7 @@ internal abstract class FloatingWindow : Window
             Native.ShowNoActivate(_hwnd);
             Native.Raise(_hwnd, _top);
             OnShown();
-            AppLog.Info("floating window shown: " + Title + " at " + AppWindow.Position.X + "," + AppWindow.Position.Y + " size " + AppWindow.Size.Width + "x" + AppWindow.Size.Height + " zoom " + Native.Dpi(_hwnd).ToString("0.00"));
+            AppLog.Info("floating window shown: " + Title + " at " + AppWindow.Position.X + "," + AppWindow.Position.Y + " size " + AppWindow.Size.Width + "x" + AppWindow.Size.Height + " zoom " + Native.Dpi(_hwnd).ToString("0.00") + " " + Native.Describe(_hwnd));
         }
         else
         {
@@ -258,6 +258,8 @@ internal abstract class FloatingWindow : Window
         if (!IsShown) return;
         if (_top) Native.Raise(_hwnd, true);
         _keepTicks++;
+        if (Native.FrameCameBack(_hwnd)) AppLog.Info("floating window: the frame came back and was removed again: " + Title);
+        if (_keepTicks == 3) AppLog.Info("floating window state: " + Title + " " + Native.Describe(_hwnd));
         if (_keepTicks % 5 == 0) EnsureOnScreen();
         // dragged to a screen with another zoom: the pixel size follows
         if (Math.Abs(Native.Dpi(_hwnd) - _lastDpi) > 0.001) ResizeToContent(false);
