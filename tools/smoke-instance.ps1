@@ -1,6 +1,7 @@
 # tools/smoke-instance.ps1 - one ZerkiWatch at a time, on the CI runner (Windows PowerShell 5.1):
-#   1. start ZerkiWatch.exe hidden near the clock ("tray", like the start with Windows does): it must stay alive and show no window
-#   2. start it a second time: the second one must end by itself, and the first one must show its window
+#   1. start ZerkiWatch.exe hidden near the clock ("tray", like the start with Windows does): it must stay alive and show no main window
+#      (the floating bar is part of the normal start: it is on the screen, and a note says so)
+#   2. start it a second time: the second one must end by itself, and the first one must show its main window
 #   3. screenshot of that window (PNG in base64, lines "ZWSHOT <name> <n> <data>"), then the log of the program
 # Exit 1 when one of these does not happen.
 param(
@@ -8,16 +9,7 @@ param(
     [string]$ShotName = 'instance'
 )
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName System.Drawing
-Add-Type -AssemblyName System.Windows.Forms
-Add-Type @'
-using System;
-using System.Runtime.InteropServices;
-public static class ZwWin2 {
-    [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
-    [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
-}
-'@
+. (Join-Path $PSScriptRoot 'zw-common.ps1')
 $cfg = Join-Path $env:APPDATA 'ZerkiWatch'
 $log = Join-Path $cfg 'app.log'
 if (Test-Path $log) { Remove-Item $log -Force }
@@ -30,8 +22,14 @@ Start-Sleep -Seconds 8
 $p1.Refresh()
 if ($p1.HasExited) { Write-Host ('FAIL  the first start ended by itself, exit code ' + $p1.ExitCode); $fail++ }
 else { Write-Host ('ok    first start is running (pid ' + $p1.Id + ')') }
-if ((-not $p1.HasExited) -and ($p1.MainWindowHandle -ne [IntPtr]::Zero)) { Write-Host 'FAIL  a window is visible although the start was hidden'; $fail++ }
-elseif (-not $p1.HasExited) { Write-Host 'ok    no window is visible (hidden start)' }
+if (-not $p1.HasExited) {
+    Write-ZwWindows $p1.Id
+    if ((Find-ZwWindow $p1.Id 'ZerkiWatch') -ne $null) { Write-Host 'FAIL  the main window is visible although the start was hidden'; $fail++ }
+    else { Write-Host 'ok    no main window is visible (hidden start)' }
+    $bar = Find-ZwWindow $p1.Id 'ZerkiWatch - bar'
+    if ($bar -ne $null) { Write-Host ('ok    the floating bar is on the screen at ' + $bar.Left + ',' + $bar.Top + ' size ' + $bar.Width + 'x' + $bar.Height) }
+    else { Write-Host 'note  the floating bar is not on the screen' }
+}
 
 Write-Host 'step 2: second start'
 $p2 = Start-Process -FilePath $Exe -ArgumentList @('--lang', 'fr', '--quit-on-close') -WorkingDirectory $wd -PassThru
@@ -42,44 +40,22 @@ else { Write-Host 'FAIL  the second start is still running'; $fail++; try { $p2.
 
 Start-Sleep -Seconds 4
 $p1.Refresh()
+$main = $null
+if (-not $p1.HasExited) { $main = Find-ZwWindow $p1.Id 'ZerkiWatch' }
 if ($p1.HasExited) { Write-Host ('FAIL  the first start has ended, exit code ' + $p1.ExitCode); $fail++ }
-elseif ($p1.MainWindowHandle -eq [IntPtr]::Zero) { Write-Host 'FAIL  the first start did not show its window when the second one asked'; $fail++ }
-else { Write-Host ('ok    the first start shows its window now (title [' + $p1.MainWindowTitle + '])') }
+elseif ($main -eq $null) { Write-Host 'FAIL  the first start did not show its window when the second one asked'; $fail++ }
+else { Write-Host ('ok    the first start shows its window now (title [' + $main.Title + '])') }
 
-# screenshot of the window
-try {
-    $scr = [System.Windows.Forms.SystemInformation]::VirtualScreen
-    $bmp = New-Object System.Drawing.Bitmap -ArgumentList $scr.Width, $scr.Height
-    $g = [System.Drawing.Graphics]::FromImage($bmp)
-    $g.CopyFromScreen($scr.Left, $scr.Top, 0, 0, $bmp.Size)
-    $g.Dispose()
-    $out = $bmp
-    if ((-not $p1.HasExited) -and ($p1.MainWindowHandle -ne [IntPtr]::Zero)) {
-        $r = New-Object ZwWin2+RECT
-        if ([ZwWin2]::GetWindowRect($p1.MainWindowHandle, [ref]$r)) {
-            $x = [Math]::Max(0, $r.Left - $scr.Left); $y = [Math]::Max(0, $r.Top - $scr.Top)
-            $w = [Math]::Min($r.Right - $r.Left, $scr.Width - $x); $h = [Math]::Min($r.Bottom - $r.Top, $scr.Height - $y)
-            if (($w -gt 50) -and ($h -gt 50)) { $out = $bmp.Clone((New-Object System.Drawing.Rectangle -ArgumentList $x, $y, $w, $h), $bmp.PixelFormat) }
-        }
-    }
-    $png = Join-Path ([IO.Path]::GetTempPath()) ('zw-' + $ShotName + '.png')
-    $out.Save($png, [System.Drawing.Imaging.ImageFormat]::Png)
-    $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes($png))
-    Write-Host ('screenshot ' + $ShotName + ': ' + $out.Width + 'x' + $out.Height)
-    $n = 0
-    for ($i = 0; $i -lt $b64.Length; $i += 3000) {
-        $len = [Math]::Min(3000, $b64.Length - $i)
-        Write-Host ('ZWSHOT ' + $ShotName + ' ' + $n + ' ' + $b64.Substring($i, $len))
-        $n++
-    }
-} catch { Write-Host ('screenshot failed: ' + $_.Exception.Message) }
+# screenshot of the main window
+Write-ZwShot $ShotName $p1.Id 'ZerkiWatch'
 
 Write-Host '--- app.log ---'
 if (Test-Path $log) { Get-Content $log -Encoding UTF8 | ForEach-Object { Write-Host $_ } } else { Write-Host '(no app.log)' }
 Write-Host '---'
 
 if (-not $p1.HasExited) {
-    [void]$p1.CloseMainWindow()
+    $mainAny = Find-ZwWindow $p1.Id 'ZerkiWatch' $false
+    if ($mainAny -ne $null) { Close-ZwWindow $mainAny } else { [void]$p1.CloseMainWindow() }
     $until = (Get-Date).AddSeconds(5)
     while (((Get-Date) -lt $until) -and (-not $p1.HasExited)) { Start-Sleep -Milliseconds 250 }
     if (-not $p1.HasExited) { Write-Host 'note  still running after the close request; ending it'; $p1.Kill() }

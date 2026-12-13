@@ -41,7 +41,6 @@ internal sealed class TrayIcon : IDisposable
     private const int NiifInfo = 0x1, NiifWarning = 0x2;
     private const uint MfString = 0x0, MfGrayed = 0x1, MfChecked = 0x8, MfPopup = 0x10, MfSeparator = 0x800;
     private const uint TpmRightButton = 0x2, TpmBottomAlign = 0x20, TpmReturnCmd = 0x100;
-    private static readonly IntPtr HwndMessage = new(-3);
 
     private delegate IntPtr WndProcDelegate(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
 
@@ -132,6 +131,12 @@ internal sealed class TrayIcon : IDisposable
     private static extern bool SetForegroundWindow(IntPtr hwnd);
 
     [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern bool IsWindow(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
     private static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
 
     [DllImport("user32.dll")]
@@ -180,7 +185,7 @@ internal sealed class TrayIcon : IDisposable
             AppLog.Info("tray: window class not registered (" + Marshal.GetLastWin32Error() + ")");
             return;
         }
-        _hwnd = CreateWindowEx(0, _className, "ZerkiWatch tray", 0, 0, 0, 0, 0, HwndMessage, IntPtr.Zero, instance, IntPtr.Zero);
+        _hwnd = CreateWindowEx(0, _className, "ZerkiWatch tray", 0, 0, 0, 0, 0, IntPtr.Zero, IntPtr.Zero, instance, IntPtr.Zero);   // hidden, but a normal window: it must be able to take the focus for the menu
         if (_hwnd == IntPtr.Zero)
         {
             AppLog.Info("tray: window not created (" + Marshal.GetLastWin32Error() + ")");
@@ -289,13 +294,32 @@ internal sealed class TrayIcon : IDisposable
     {
         List<TrayMenuItem>? items = MenuProvider?.Invoke();
         if (items == null || items.Count == 0) return;
+        GetCursorPos(out Point pt);
+        Track(items, pt.X, pt.Y, true, false);
+    }
+
+    /// <summary>
+    /// The same kind of menu somewhere else (right click on the floating bar). The line chosen comes back through <see cref="CommandChosen"/>.
+    /// <paramref name="above"/>: the menu opens upwards from the point (for a bar low on the screen), else downwards.
+    /// </summary>
+    public void ShowMenuAt(List<TrayMenuItem> items, int x, int y, bool above)
+    {
+        if (items.Count == 0 || _hwnd == IntPtr.Zero) return;
+        Track(items, x, y, above, true);
+    }
+
+    /// <param name="giveFocusBack">The floating bar never takes the focus: once the menu is closed, the program the person was typing in gets it back.</param>
+    private void Track(List<TrayMenuItem> items, int x, int y, bool above, bool giveFocusBack)
+    {
         IntPtr root = Build(items);
         try
         {
-            GetCursorPos(out Point pt);
+            IntPtr before = giveFocusBack ? GetForegroundWindow() : IntPtr.Zero;
             SetForegroundWindow(_hwnd);   // without this the menu does not close when the user clicks elsewhere
-            int cmd = TrackPopupMenuEx(root, TpmRightButton | TpmBottomAlign | TpmReturnCmd, pt.X, pt.Y, _hwnd, IntPtr.Zero);
+            uint flags = TpmRightButton | TpmReturnCmd | (above ? TpmBottomAlign : 0);
+            int cmd = TrackPopupMenuEx(root, flags, x, y, _hwnd, IntPtr.Zero);
             PostMessage(_hwnd, WmNull, IntPtr.Zero, IntPtr.Zero);
+            if (before != IntPtr.Zero && before != _hwnd && IsWindow(before)) SetForegroundWindow(before);
             if (cmd > 0) CommandChosen?.Invoke(cmd);
         }
         finally

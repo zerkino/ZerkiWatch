@@ -30,6 +30,13 @@ public sealed class Sparkline : Grid
     /// <summary>How many samples fill the whole width (a shorter history starts on the right).</summary>
     public int Capacity { get; set; } = 40;
 
+    /// <summary>Thickness of the line (2 by default; the floating bar uses a thinner one).</summary>
+    public double Thickness
+    {
+        get => _line.StrokeThickness;
+        set => _line.StrokeThickness = value;
+    }
+
     public void SetColor(Color color)
     {
         _line.Stroke = new SolidColorBrush(color);

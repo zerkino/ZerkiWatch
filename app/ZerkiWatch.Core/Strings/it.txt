@@ -4,3 +4,6 @@ ui.disk_read=Lettura {0}
 ui.disk_write=Scrittura {0}
 ui.tab_settings=Impostazioni
 err.oldscript=La versione script di ZerkiWatch (ZerkiWatch.bat) è ancora aperta.\nFai clic con il pulsante destro sulla sua icona vicino all'orologio, scegli Esci e riavvia questo programma.
+menu.bar_show=Mostra la barra
+menu.compact=Barra sottile (una riga)
+set.bar_hint=Trascina la barra dove vuoi: si attacca ai bordi dello schermo. Ctrl + rotellina ne cambia le dimensioni, il clic destro apre il menu, un clic su INTERNET interrompe o ripristina la connessione.

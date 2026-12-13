@@ -62,4 +62,13 @@ public class StartupOptionsTests
         Assert.True(StartupOptions.Parse(new[] { "tray" }).Tray);
         Assert.True(StartupOptions.Parse(new[] { "--tray", "--lang", "fr" }).Tray);
     }
+
+    [Fact]
+    public void TheBarFollowsTheSavedChoiceUnlessTheCommandLineSaysOtherwise()
+    {
+        Assert.Null(StartupOptions.Parse(Array.Empty<string>()).Bar);
+        Assert.True(StartupOptions.Parse(new[] { "--demo", "--bar" }).Bar);
+        Assert.False(StartupOptions.Parse(new[] { "--no-bar", "--tab", "perf" }).Bar);
+        Assert.False(StartupOptions.Parse(new[] { "--BAR", "--No-Bar" }).Bar);   // the last one wins
+    }
 }

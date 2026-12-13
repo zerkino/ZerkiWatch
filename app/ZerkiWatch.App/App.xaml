@@ -27,6 +27,13 @@
             <SolidColorBrush x:Key="ZwGpu" Color="#F472B6" />
             <SolidColorBrush x:Key="ZwDsk" Color="#94A3B8" />
 
+            <!-- The floating bar and the widget: slightly lighter at the top, a fine frame, thin separators, a light veil under the mouse -->
+            <SolidColorBrush x:Key="ZwBarTop" Color="#1E2027" />
+            <SolidColorBrush x:Key="ZwBarBottom" Color="#111216" />
+            <SolidColorBrush x:Key="ZwBarBorder" Color="#343842" />
+            <SolidColorBrush x:Key="ZwBarLine" Color="#26FFFFFF" />
+            <SolidColorBrush x:Key="ZwHover" Color="#14FFFFFF" />
+
             <!-- Buttons: flat, dark (these are the standard WinUI names, so every Button follows) -->
             <SolidColorBrush x:Key="ButtonBackground" Color="#20232B" />
             <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#2A2E38" />

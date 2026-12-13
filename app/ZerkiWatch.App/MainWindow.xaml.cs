@@ -13,8 +13,10 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Windows.Graphics;
 using WinRT.Interop;
+using ZerkiWatch.Bar;
 using ZerkiWatch.Core;
 using ZerkiWatch.Core.Alerts;
+using ZerkiWatch.Core.Bar;
 using ZerkiWatch.Core.Config;
 using ZerkiWatch.Core.Diagnostics;
 using ZerkiWatch.Core.Firewall;
@@ -49,8 +51,23 @@ public sealed partial class MainWindow : Window
         Autostart,
         OpenLog,
         Quit,
+        BarShow,
+        BarCompact,
+        BarTop,
+        BarSmall,
+        BarNormal,
+        BarBig,
+        BarReset,
+        BarMini,
+        BarFull,
         LangBase = 100,
+        BarItemBase = 200,
     }
+
+    /// <summary>The three sizes of the menu (same values as the PowerShell version).</summary>
+    private const double SmallScale = 0.85;
+    private const double NormalScale = 1.0;
+    private const double BigScale = 1.25;
 
     private readonly StartupOptions _options;
     private readonly ConfigFile _config;
@@ -61,6 +78,9 @@ public sealed partial class MainWindow : Window
     private readonly TrayIcon _tray;
     private readonly AlertEngine _alerts = new();
     private readonly SingleInstance? _single;
+    private readonly BarSettings _barSettings;
+    private readonly BarWindow _bar;
+    private bool _fullScreen;
     private bool _demoAutostart;
     private int _seconds;
     private bool _quitting;
@@ -81,6 +101,9 @@ public sealed partial class MainWindow : Window
         // language first: the pages read their texts while they are built
         _config = ConfigFile.Load(Path.Combine(AppInfo.ConfigDir, "config.txt"));
         Lang.Select(options.Lang ?? _config.Get("Lang"));
+        _barSettings = BarSettings.Load(_config);
+        // the demo shows the bar only when asked (--bar); the command line can also hide it (--no-bar)
+        _barSettings.BarVisible = options.Bar ?? (!options.Demo && _barSettings.BarVisible);
 
         InitializeComponent();
         _queue = DispatcherQueue;
@@ -114,6 +137,14 @@ public sealed partial class MainWindow : Window
         _tray.DoubleClicked += ShowMain;
         _tray.CommandChosen += OnTrayCommand;
 
+        _bar = new BarWindow(_barSettings);
+        _bar.ToggleRequested += () => _ = _mode.ToggleAsync();
+        _bar.OpenRequested += ShowMain;
+        _bar.MenuRequested += (x, y) => _queue.TryEnqueue(() => OnBarMenu(x, y));   // the menu waits for its own click: after this event is over
+        _bar.Moved += OnBarMoved;
+        _bar.ScaleChanged += OnBarScaleChanged;
+        _bar.VisibilityChanged += UpdateSlow;
+
         _mode.Changed += (_, _) => _queue.TryEnqueue(OnModeChanged);
         _mode.TimedCutStarted += (_, until) => _queue.TryEnqueue(() =>
             _tray.Balloon("ZerkiWatch", Lang.Tf("bal.cut_timed", until.ToLocalTime().ToString("t", Lang.Culture)), false));
@@ -122,6 +153,7 @@ public sealed partial class MainWindow : Window
         _monitor.Updated += snapshot => _queue.TryEnqueue(() =>
         {
             CheckAlerts(snapshot);
+            UpdateBar(snapshot);
             OnSnapshot(snapshot);
         });
         Home.PowerClicked += () => _ = _mode.ToggleAsync();
@@ -148,6 +180,12 @@ public sealed partial class MainWindow : Window
             HardwareSampler.WantedToConfig(_config, letters);
             SaveConfig();
         };
+        SettingsView.BarShownChanged += SetBarShown;
+        SettingsView.BarCompactChanged += SetBarCompact;
+        SettingsView.BarTopChanged += SetBarTop;
+        SettingsView.BarScaleChosen += SetBarScale;
+        SettingsView.BarItemsChanged += SetBarItems;
+        SettingsView.BarResetRequested += ResetBar;
         ShowTab(options.Tab switch
         {
             "perf" or "performance" => Tab.Perf,
@@ -162,6 +200,7 @@ public sealed partial class MainWindow : Window
         _clock.Tick += async (_, _) =>
         {
             _seconds++;
+            KeepBar();
             try
             {
                 await _mode.TickAsync();   // brings Internet back when a timed cut is over
@@ -185,11 +224,12 @@ public sealed partial class MainWindow : Window
         // hidden near the clock: nothing to draw, and the slow measures (graphics card, disks) can wait
         AppWindow.Changed += (sender, args) =>
         {
-            if (args.DidVisibilityChange) _monitor.Slow = !sender.IsVisible;
+            if (args.DidVisibilityChange) UpdateSlow();
         };
         Closed += (_, _) =>
         {
             _clock.Stop();
+            _bar.Shutdown();
             try { _tray.Dispose(); } catch (Exception ex) { AppLog.Error("stop tray", ex); }
             try { _monitor.Dispose(); } catch (Exception ex) { AppLog.Error("stop monitor", ex); }
             try { _single?.Dispose(); } catch (Exception ex) { AppLog.Error("stop single instance", ex); }
@@ -199,6 +239,8 @@ public sealed partial class MainWindow : Window
         // a second start of the program asks this one to show its window
         _single?.ListenForShow(() => _queue.TryEnqueue(ShowMain));
 
+        _bar.PlaceAt(_barSettings.X, _barSettings.Y);
+        _bar.SetWanted(_barSettings.BarVisible);
         _mode.LoadCached();
         OnModeChanged();
         _monitor.Start();
@@ -262,6 +304,7 @@ public sealed partial class MainWindow : Window
         bool local = _mode.Mode == NetMode.Local;
         TitleDot.Fill = Palette.Brush(local ? "ZwRed" : "ZwGreen");
         _tray.SetState(local, "ZerkiWatch - " + Lang.T(local ? "short.local" : "short.on"));
+        UpdateBar(_monitor.Latest);
     }
 
     private void OnSnapshot(MonitorSnapshot s)
@@ -269,6 +312,7 @@ public sealed partial class MainWindow : Window
         if (!AppWindow.IsVisible) return;   // hidden near the clock: the screens are brought up to date when the window comes back
         Home.ShowMonitor(s);
         Perf.ShowMonitor(s);
+        SettingsView.ShowBarPreview(s, _mode.Mode == NetMode.Local, _mode.Busy);
         SettingsView.ShowDrives(s.Hardware.AllDrives, _monitor.WantedDisks ?? s.Hardware.Disks.Select(d => d.Letter).ToList());
         Footer.Text = Lang.Tf("tip.net", s.AdapterName.Length > 0 ? s.AdapterName : Lang.T("tip.net_none"))
             + "   ·   " + Lang.Tf("tip.link", Fmt.Link(s.LinkMbps))
@@ -325,6 +369,7 @@ public sealed partial class MainWindow : Window
         Home.ApplyTexts();
         Perf.ApplyTexts();
         RefreshSettings();
+        ApplyBarLayout();   // the labels of the bar are measured when it is built
         OnModeChanged();
         OnSnapshot(_monitor.Latest);
     }
@@ -333,18 +378,7 @@ public sealed partial class MainWindow : Window
     {
         bool local = _mode.Mode == NetMode.Local;
         bool free = !_mode.Busy;
-        var timed = new List<TrayMenuItem>
-        {
-            new() { Id = (int)Cmd.Cut15, Text = Lang.T("menu.cut_15"), Enabled = free },
-            new() { Id = (int)Cmd.Cut30, Text = Lang.T("menu.cut_30"), Enabled = free },
-            new() { Id = (int)Cmd.Cut60, Text = Lang.T("menu.cut_60"), Enabled = free },
-            new() { Id = (int)Cmd.CutTomorrow, Text = Lang.T("menu.cut_tomorrow"), Enabled = free },
-        };
-        if (_mode.CutUntilUtc != null && local)
-        {
-            timed.Add(TrayMenuItem.Line());
-            timed.Add(new TrayMenuItem { Id = (int)Cmd.CutCancel, Text = Lang.T("menu.cut_cancel") });
-        }
+        List<TrayMenuItem> timed = BuildTimedCutItems(free, local);
 
         string wanted = _config.Get("Lang");
         var languages = new List<TrayMenuItem>
@@ -365,6 +399,7 @@ public sealed partial class MainWindow : Window
             new() { Id = (int)Cmd.Toggle, Text = Lang.T(local ? "menu.restore" : "menu.cut"), Enabled = free },
             new() { Text = Lang.T("menu.cut_timed"), Children = timed },
             TrayMenuItem.Line(),
+            new() { Text = Lang.T("menu.bar"), Children = BuildBarItems() },
             new() { Text = Lang.T("menu.language"), Children = languages },
             new() { Id = (int)Cmd.Settings, Text = Lang.T("menu.settings") },
             new() { Id = (int)Cmd.Autostart, Text = Lang.T("menu.auto"), Checked = AutostartOn() },
@@ -374,8 +409,96 @@ public sealed partial class MainWindow : Window
         };
     }
 
+    private List<TrayMenuItem> BuildTimedCutItems(bool free, bool local)
+    {
+        var timed = new List<TrayMenuItem>
+        {
+            new() { Id = (int)Cmd.Cut15, Text = Lang.T("menu.cut_15"), Enabled = free },
+            new() { Id = (int)Cmd.Cut30, Text = Lang.T("menu.cut_30"), Enabled = free },
+            new() { Id = (int)Cmd.Cut60, Text = Lang.T("menu.cut_60"), Enabled = free },
+            new() { Id = (int)Cmd.CutTomorrow, Text = Lang.T("menu.cut_tomorrow"), Enabled = free },
+        };
+        if (_mode.CutUntilUtc != null && local)
+        {
+            timed.Add(TrayMenuItem.Line());
+            timed.Add(new TrayMenuItem { Id = (int)Cmd.CutCancel, Text = Lang.T("menu.cut_cancel") });
+        }
+        return timed;
+    }
+
+    /// <summary>The choices about the floating bar: the sub-menu near the clock and the end of the menu of the bar itself.</summary>
+    private List<TrayMenuItem> BuildBarItems()
+    {
+        var content = new List<TrayMenuItem>
+        {
+            new() { Id = (int)Cmd.BarMini, Text = Lang.T("items.mini"), Checked = _barSettings.Items.SequenceEqual(BarSettings.MiniItems) },
+            new() { Id = (int)Cmd.BarFull, Text = Lang.T("items.full"), Checked = _barSettings.Items.Count == BarSettings.AllItems.Count },
+            TrayMenuItem.Line(),
+        };
+        foreach (BarItem item in BarSettings.AllItems)
+        {
+            content.Add(new TrayMenuItem { Id = (int)Cmd.BarItemBase + (int)item, Text = Lang.T("items." + BarSettings.KeyOf(item)), Checked = _barSettings.Has(item) });
+        }
+
+        double scale = _barSettings.Scale;
+        var sizes = new List<TrayMenuItem>
+        {
+            new() { Id = (int)Cmd.BarSmall, Text = Lang.T("menu.small"), Checked = Math.Abs(scale - SmallScale) < 0.02 },
+            new() { Id = (int)Cmd.BarNormal, Text = Lang.T("menu.normal"), Checked = Math.Abs(scale - NormalScale) < 0.02 },
+            new() { Id = (int)Cmd.BarBig, Text = Lang.T("menu.big"), Checked = Math.Abs(scale - BigScale) < 0.02 },
+        };
+
+        return new List<TrayMenuItem>
+        {
+            new() { Id = (int)Cmd.BarShow, Text = Lang.T("menu.bar_show"), Checked = _barSettings.BarVisible },
+            new() { Id = (int)Cmd.BarCompact, Text = Lang.T("menu.compact"), Checked = _barSettings.Compact },
+            new() { Id = (int)Cmd.BarTop, Text = Lang.T("menu.top"), Checked = _barSettings.Top },
+            new() { Text = Lang.T("menu.items"), Children = content },
+            new() { Text = Lang.T("menu.size"), Children = sizes },
+            new() { Id = (int)Cmd.BarReset, Text = Lang.T("menu.reset") },
+        };
+    }
+
+    /// <summary>The menu of a right click on the bar itself.</summary>
+    private List<TrayMenuItem> BuildBarMenu()
+    {
+        bool local = _mode.Mode == NetMode.Local;
+        bool free = !_mode.Busy;
+        var menu = new List<TrayMenuItem>
+        {
+            new() { Id = (int)Cmd.Open, Text = Lang.T("menu.open") },
+            TrayMenuItem.Line(),
+            new() { Id = (int)Cmd.Toggle, Text = Lang.T(local ? "menu.restore" : "menu.cut"), Enabled = free },
+            new() { Text = Lang.T("menu.cut_timed"), Children = BuildTimedCutItems(free, local) },
+            TrayMenuItem.Line(),
+        };
+        menu.AddRange(BuildBarItems());
+        menu.Add(TrayMenuItem.Line());
+        menu.Add(new TrayMenuItem { Id = (int)Cmd.Settings, Text = Lang.T("menu.settings") });
+        menu.Add(new TrayMenuItem { Id = (int)Cmd.Quit, Text = Lang.T("menu.quit") });
+        return menu;
+    }
+
+    private void OnBarMenu(int x, int y)
+    {
+        try
+        {
+            // a bar in the lower half of its screen opens the menu upwards
+            DisplayArea area = DisplayArea.GetFromPoint(new PointInt32(x, y), DisplayAreaFallback.Nearest);
+            bool above = y > area.OuterBounds.Y + area.OuterBounds.Height / 2;
+            _tray.ShowMenuAt(BuildBarMenu(), x, y, above);
+        }
+        catch (Exception ex) { AppLog.Error("bar menu", ex); }
+    }
+
     private void OnTrayCommand(int id)
     {
+        if (id >= (int)Cmd.BarItemBase)
+        {
+            int index = id - (int)Cmd.BarItemBase;
+            if (index >= 0 && index < BarSettings.AllItems.Count) ToggleBarItem(BarSettings.AllItems[index]);
+            return;
+        }
         if (id >= (int)Cmd.LangBase)
         {
             var codes = new List<string>(Lang.Db.Codes);
@@ -400,7 +523,135 @@ public sealed partial class MainWindow : Window
             case Cmd.Autostart: _ = SetAutostartAsync(!AutostartOn()); break;
             case Cmd.OpenLog: OpenLog(); break;
             case Cmd.Quit: Quit(); break;
+            case Cmd.BarShow: SetBarShown(!_barSettings.BarVisible); break;
+            case Cmd.BarCompact: SetBarCompact(!_barSettings.Compact); break;
+            case Cmd.BarTop: SetBarTop(!_barSettings.Top); break;
+            case Cmd.BarSmall: SetBarScale(SmallScale); break;
+            case Cmd.BarNormal: SetBarScale(NormalScale); break;
+            case Cmd.BarBig: SetBarScale(BigScale); break;
+            case Cmd.BarReset: ResetBar(); break;
+            case Cmd.BarMini: SetBarItems(BarSettings.MiniItems); break;
+            case Cmd.BarFull: SetBarItems(BarSettings.AllItems); break;
         }
+    }
+
+    private void UpdateBar(MonitorSnapshot s)
+    {
+        _bar.Update(s, _mode.Mode == NetMode.Local, _mode.Busy);
+    }
+
+    /// <summary>The measures are slow only while nothing is drawn: no window, no bar.</summary>
+    private void UpdateSlow()
+    {
+        _monitor.Slow = !AppWindow.IsVisible && !_bar.IsShown;
+    }
+
+    /// <summary>Once a second: the bar stays in front, and steps aside while a game or a film uses the whole screen.</summary>
+    private void KeepBar()
+    {
+        try
+        {
+            _bar.Keep();
+            if (_options.Demo) return;   // the screenshots must always show the bar
+            bool full = Native.FullScreenAppRunning();
+            if (full == _fullScreen) return;
+            _fullScreen = full;
+            AppLog.Info("full screen application: " + (full ? "the bar steps aside" : "the bar comes back"));
+            _bar.SetSuppressed(full);
+        }
+        catch (Exception ex) { AppLog.Error("keep bar", ex); }
+    }
+
+    private void SaveBar()
+    {
+        _barSettings.Save(_config);
+        SaveConfig();
+        SettingsView.LoadBar(_barSettings);
+    }
+
+    private void ApplyBarLayout()
+    {
+        _bar.ApplyLayout(_barSettings.Items, _barSettings.Compact);
+        UpdateBar(_monitor.Latest);
+    }
+
+    private void SetBarShown(bool shown)
+    {
+        _barSettings.BarVisible = shown;
+        _bar.SetWanted(shown);
+        SaveBar();
+    }
+
+    private void SetBarCompact(bool compact)
+    {
+        _barSettings.Compact = compact;
+        ApplyBarLayout();
+        SaveBar();
+    }
+
+    private void SetBarTop(bool top)
+    {
+        _barSettings.Top = top;
+        _bar.Top = top;
+        SaveBar();
+    }
+
+    private void SetBarScale(double scale)
+    {
+        _barSettings.Scale = BarSettings.ClampScale(scale);
+        _bar.Scale = _barSettings.Scale;
+        RememberBarPlace();
+        SaveBar();
+    }
+
+    private void SetBarItems(IEnumerable<BarItem> items)
+    {
+        if (!_barSettings.SetItems(items))
+        {
+            SettingsView.LoadBar(_barSettings);   // never an empty bar: the box that was cleared comes back
+            return;
+        }
+        ApplyBarLayout();
+        SaveBar();
+    }
+
+    private void ToggleBarItem(BarItem item)
+    {
+        List<BarItem> items = _barSettings.Items.ToList();
+        if (!items.Remove(item)) items.Add(item);
+        SetBarItems(items);
+    }
+
+    private void ResetBar()
+    {
+        _barSettings.X = null;
+        _barSettings.Y = null;
+        _bar.PlaceDefault();
+        SaveBar();
+    }
+
+    /// <summary>The bar was dragged: its place is kept for the next start.</summary>
+    private void OnBarMoved()
+    {
+        RememberBarPlace(true);
+        SaveBar();
+    }
+
+    /// <summary>Ctrl + wheel on the bar.</summary>
+    private void OnBarScaleChanged()
+    {
+        _barSettings.Scale = _bar.Scale;
+        RememberBarPlace();
+        SaveBar();
+    }
+
+    /// <summary>The place is saved once the bar has been moved (or when a size change moved it); until then it is the default one, worked out again at each start.</summary>
+    private void RememberBarPlace(bool force = false)
+    {
+        if (!force && _barSettings.X == null) return;
+        PointInt32 at = _bar.Position;
+        _barSettings.X = at.X;
+        _barSettings.Y = at.Y;
     }
 
     private bool AutostartOn() => _options.Demo ? _demoAutostart : Autostart.IsEnabled();
@@ -408,6 +659,7 @@ public sealed partial class MainWindow : Window
     private void RefreshSettings()
     {
         SettingsView.Load(_config.Get("Lang"), AutostartOn(), _alerts.SpeedLimitMbps, _alerts.CutMinutes);
+        SettingsView.LoadBar(_barSettings);
     }
 
     /// <summary>Turns the start with Windows on or off (the demo only pretends).</summary>

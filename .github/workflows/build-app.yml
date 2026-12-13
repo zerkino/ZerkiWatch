@@ -22,6 +22,7 @@ on:
       - 'lang/**'
       - 'tools/smoke-app.ps1'
       - 'tools/smoke-instance.ps1'
+      - 'tools/zw-common.ps1'
       - '.github/workflows/build-app.yml'
 permissions:
   contents: write
@@ -51,29 +52,45 @@ jobs:
           Write-Host ('files: ' + $f.Count + ', size: ' + [int](($f | Measure-Object Length -Sum).Sum / 1MB) + ' MB')
           Get-ChildItem publish -File | Where-Object { $_.Name -like 'ZerkiWatch*' -or $_.Extension -eq '.pri' } | ForEach-Object { Write-Host ($_.Name + '  ' + $_.Length) }
       - name: Start the application with the real data (screenshot + log)
+        if: ${{ !cancelled() }}
         shell: powershell
-        run: powershell -ExecutionPolicy Bypass -File tools\smoke-app.ps1 -Exe "$PWD\publish\ZerkiWatch.exe" -ShotName real -AppArgs '--lang fr --quit-on-close'
+        run: powershell -ExecutionPolicy Bypass -File tools\smoke-app.ps1 -Exe "$PWD\publish\ZerkiWatch.exe" -ShotName real -AppArgs '--lang fr --no-bar --quit-on-close'
       - name: Performance tab with the real data (disks, graphics card if there is one)
+        if: ${{ !cancelled() }}
         shell: powershell
-        run: powershell -ExecutionPolicy Bypass -File tools\smoke-app.ps1 -Exe "$PWD\publish\ZerkiWatch.exe" -Wait 12 -ShotName real-perf -AppArgs '--tab perf --lang fr --quit-on-close'
+        run: powershell -ExecutionPolicy Bypass -File tools\smoke-app.ps1 -Exe "$PWD\publish\ZerkiWatch.exe" -Wait 12 -ShotName real-perf -AppArgs '--tab perf --lang fr --no-bar --quit-on-close'
       - name: One at a time - hidden start, then a second start must wake the first (screenshot)
+        if: ${{ !cancelled() }}
         shell: powershell
         run: powershell -ExecutionPolicy Bypass -File tools\smoke-instance.ps1 -Exe "$PWD\publish\ZerkiWatch.exe" -ShotName instance
       - name: Demo screens (invented numbers, nothing is cut)
+        if: ${{ !cancelled() }}
         shell: powershell
         run: |
           $fail = 0
+          $bar = 'ZerkiWatch - bar'
           $shots = @(
-            @('demo-home', '--demo --lang fr'),
-            @('demo-cut',  '--demo-cut --lang fr'),
-            @('demo-perf', '--demo --tab perf --lang fr'),
-            @('demo-perf-en', '--demo --tab perf --lang en'),
-            @('demo-settings', '--demo --tab settings --lang fr'),
-            @('demo-settings-en', '--demo --tab settings --lang en'),
-            @('demo-en',   '--demo --lang en')
+            @{ Name = 'demo-home'; Args = '--demo --lang fr' },
+            @{ Name = 'demo-cut'; Args = '--demo-cut --lang fr' },
+            @{ Name = 'demo-perf'; Args = '--demo --tab perf --lang fr' },
+            @{ Name = 'demo-perf-en'; Args = '--demo --tab perf --lang en' },
+            @{ Name = 'demo-settings'; Args = '--demo --tab settings --lang fr' },
+            @{ Name = 'demo-settings-en'; Args = '--demo --tab settings --lang en' },
+            @{ Name = 'demo-en'; Args = '--demo --lang en' },
+            @{ Name = 'demo-bar'; Args = '--demo --bar --tray --lang fr'; Title = $bar; Zoom = 2; Margin = 8; Wait = 8 },
+            @{ Name = 'demo-bar-cut'; Args = '--demo-cut --bar --tray --lang fr'; Title = $bar; Zoom = 2; Margin = 8; Wait = 8 },
+            @{ Name = 'demo-bar-slim'; Args = '--demo --bar --tray --lang en'; Title = $bar; Zoom = 2; Margin = 8; Wait = 8; Config = 'BarCompact=1' },
+            @{ Name = 'demo-bar-mini'; Args = '--demo --bar --tray --lang de'; Title = $bar; Zoom = 2; Margin = 8; Wait = 8; Config = 'Items=mode,dl,ul;Scale=1.5' },
+            @{ Name = 'demo-screen'; Args = '--demo --bar --tray --lang fr'; Title = '*'; Wait = 8 }
           )
           foreach ($c in $shots) {
-            powershell -ExecutionPolicy Bypass -File tools\smoke-app.ps1 -Exe "$PWD\publish\ZerkiWatch.exe" -Wait 10 -ShotName $c[0] -AppArgs $c[1]
+            $wait = 10; if ($c.Wait) { $wait = $c.Wait }
+            $argv = @('-ExecutionPolicy', 'Bypass', '-File', 'tools\smoke-app.ps1', '-Exe', "$PWD\publish\ZerkiWatch.exe", '-Wait', "$wait", '-ShotName', $c.Name, '-AppArgs', $c.Args)
+            if ($c.Title) { $argv += @('-WindowTitle', $c.Title) }
+            if ($c.Zoom) { $argv += @('-Zoom', "$($c.Zoom)") }
+            if ($c.Margin) { $argv += @('-Margin', "$($c.Margin)") }
+            if ($c.Config) { $argv += @('-Config', $c.Config) }
+            powershell @argv
             if ($LASTEXITCODE -ne 0) { $fail++ }
           }
           if ($fail -gt 0) { Write-Host ('FAILED: ' + $fail); exit 1 }

@@ -13,10 +13,81 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
+            <!-- Floating bar: live preview, style, size and the indicators that are shown -->
+            <Border Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2" Style="{StaticResource ZwCardStyle}">
+                <StackPanel Spacing="16">
+                    <TextBlock x:Name="BarTitle" Style="{StaticResource ZwTitleStyle}" />
+                    <Border Background="{StaticResource ZwBg}" BorderBrush="{StaticResource ZwBorder}" BorderThickness="1" CornerRadius="10" Padding="14,12">
+                        <Viewbox x:Name="BarPreviewBox" StretchDirection="DownOnly" Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                    </Border>
+                    <Grid ColumnSpacing="40" RowSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid Grid.Row="0" Grid.Column="0" ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="BarShowLabel" Grid.Column="0" FontSize="13" Foreground="{StaticResource ZwText}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <ToggleSwitch x:Name="BarShowSwitch" Grid.Column="1" OnContent="" OffContent="" MinWidth="0" Margin="0,0,-8,0" />
+                        </Grid>
+                        <Grid Grid.Row="1" Grid.Column="0" ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="BarCompactLabel" Grid.Column="0" FontSize="13" Foreground="{StaticResource ZwText}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <ToggleSwitch x:Name="BarCompactSwitch" Grid.Column="1" OnContent="" OffContent="" MinWidth="0" Margin="0,0,-8,0" />
+                        </Grid>
+                        <Grid Grid.Row="2" Grid.Column="0" ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="BarTopLabel" Grid.Column="0" FontSize="13" Foreground="{StaticResource ZwText}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <ToggleSwitch x:Name="BarTopSwitch" Grid.Column="1" OnContent="" OffContent="" MinWidth="0" Margin="0,0,-8,0" />
+                        </Grid>
+                        <Grid Grid.Row="0" Grid.Column="1" ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="BarSizeLabel" Grid.Column="0" FontSize="13" Foreground="{StaticResource ZwText}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <ComboBox x:Name="BarSizeBox" Grid.Column="1" MinWidth="150" />
+                        </Grid>
+                        <Button x:Name="BarResetButton" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Right" Padding="14,7" />
+                    </Grid>
+                    <StackPanel Spacing="8">
+                        <TextBlock x:Name="BarItemsLabel" Style="{StaticResource ZwTitleStyle}" />
+                        <Grid x:Name="BarItemChecks" ColumnSpacing="8" RowSpacing="0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                        </Grid>
+                    </StackPanel>
+                    <TextBlock x:Name="BarHint" FontSize="12" Foreground="{StaticResource ZwMuted}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
             <!-- General -->
-            <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource ZwCardStyle}">
+            <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource ZwCardStyle}">
                 <StackPanel Spacing="16">
                     <TextBlock x:Name="GeneralTitle" Style="{StaticResource ZwTitleStyle}" />
                     <Grid ColumnSpacing="12">
@@ -39,7 +110,7 @@
             </Border>
 
             <!-- Alerts -->
-            <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource ZwCardStyle}">
+            <Border Grid.Row="2" Grid.Column="0" Style="{StaticResource ZwCardStyle}">
                 <StackPanel Spacing="16">
                     <TextBlock x:Name="AlertsTitle" Style="{StaticResource ZwTitleStyle}" />
                     <Grid ColumnSpacing="12">
@@ -66,7 +137,7 @@
             </Border>
 
             <!-- Disks that are shown -->
-            <Border Grid.Row="0" Grid.RowSpan="2" Grid.Column="1" Style="{StaticResource ZwCardStyle}">
+            <Border Grid.Row="1" Grid.RowSpan="2" Grid.Column="1" Style="{StaticResource ZwCardStyle}">
                 <StackPanel Spacing="12">
                     <TextBlock x:Name="DisksTitle" Style="{StaticResource ZwTitleStyle}" />
                     <StackPanel x:Name="DiskChecks" Spacing="2" />

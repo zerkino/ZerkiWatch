@@ -3,16 +3,19 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using ZerkiWatch.Bar;
+using ZerkiWatch.Core.Bar;
 using ZerkiWatch.Core.Localization;
 using ZerkiWatch.Core.Monitoring;
 
 namespace ZerkiWatch;
 
-/// <summary>The Settings tab: language, start with Windows, alerts and the disks that are shown. Every change is reported by an event and applied at once.</summary>
+/// <summary>The Settings tab: floating bar, language, start with Windows, alerts and the disks that are shown. Every change is reported by an event and applied at once.</summary>
 public sealed partial class SettingsPage : UserControl
 {
     private static readonly int[] SpeedPresets = { 10, 25, 50, 100, 250, 500, 1000 };
     private static readonly int[] CutPresets = { 5, 15, 30, 60, 120, 240 };
+    private static readonly double[] SizePresets = { 0.85, 1.0, 1.25 };
 
     private bool _loading;
     private string _langWanted = "";
@@ -20,6 +23,13 @@ public sealed partial class SettingsPage : UserControl
     private int _cut;
     private string _driveSig = "";
     private IReadOnlyList<DriveEntry> _drives = Array.Empty<DriveEntry>();
+    private readonly Dictionary<BarItem, CheckBox> _barBoxes = new();
+    private BarSettings? _bar;
+    private BarView? _preview;
+    private string _barSig = "";
+    private MonitorSnapshot? _lastSnapshot;
+    private bool _previewLocal;
+    private bool _previewBusy;
 
     /// <summary>The chosen language code, "" for automatic.</summary>
     public event Action<string>? LanguageChosen;
@@ -35,6 +45,20 @@ public sealed partial class SettingsPage : UserControl
     /// <summary>The letters of the disks to show ("C:").</summary>
     public event Action<IReadOnlyList<string>>? DisksChanged;
 
+    public event Action<bool>? BarShownChanged;
+
+    public event Action<bool>? BarCompactChanged;
+
+    public event Action<bool>? BarTopChanged;
+
+    /// <summary>One of the three sizes was chosen (0.85, 1 or 1.25).</summary>
+    public event Action<double>? BarScaleChosen;
+
+    /// <summary>The indicators of the bar (never empty).</summary>
+    public event Action<IReadOnlyList<BarItem>>? BarItemsChanged;
+
+    public event Action? BarResetRequested;
+
     public SettingsPage()
     {
         InitializeComponent();
@@ -49,6 +73,38 @@ public sealed partial class SettingsPage : UserControl
         {
             if (!_loading) AutostartChanged?.Invoke(AutoSwitch.IsOn);
         };
+        BarShowSwitch.Toggled += (_, _) =>
+        {
+            if (!_loading) BarShownChanged?.Invoke(BarShowSwitch.IsOn);
+        };
+        BarCompactSwitch.Toggled += (_, _) =>
+        {
+            if (!_loading) BarCompactChanged?.Invoke(BarCompactSwitch.IsOn);
+        };
+        BarTopSwitch.Toggled += (_, _) =>
+        {
+            if (!_loading) BarTopChanged?.Invoke(BarTopSwitch.IsOn);
+        };
+        BarSizeBox.SelectionChanged += (_, _) =>
+        {
+            int at = BarSizeBox.SelectedIndex;
+            if (_loading || at < 0 || at >= SizePresets.Length) return;
+            double scale = SizePresets[at];
+            DispatcherQueue.TryEnqueue(() => BarScaleChosen?.Invoke(scale));   // the box is rebuilt by the answer: after the click is over
+        };
+        BarResetButton.Click += (_, _) => BarResetRequested?.Invoke();
+        int column = 0;
+        foreach (BarItem item in BarSettings.AllItems)
+        {
+            var box = new CheckBox { Tag = item, MinWidth = 0 };
+            box.Checked += OnBarItemToggled;
+            box.Unchecked += OnBarItemToggled;
+            Grid.SetColumn(box, column % 4);
+            Grid.SetRow(box, column / 4);
+            BarItemChecks.Children.Add(box);
+            _barBoxes[item] = box;
+            column++;
+        }
         AlertSpeedSwitch.Toggled += (_, _) =>
         {
             AlertSpeedBox.IsEnabled = AlertSpeedSwitch.IsOn;
@@ -124,6 +180,20 @@ public sealed partial class SettingsPage : UserControl
             AlertSpeedLabel.Text = Lang.T("set.alert_speed");
             AlertCutLabel.Text = Lang.T("set.alert_cut");
             NoDisks.Text = Lang.T("menu.nodisks");
+            BarTitle.Text = Lang.T("menu.bar");
+            BarShowLabel.Text = Lang.T("menu.bar_show");
+            BarCompactLabel.Text = Lang.T("menu.compact");
+            BarTopLabel.Text = Lang.T("menu.top");
+            BarSizeLabel.Text = Lang.T("menu.size");
+            BarResetButton.Content = Lang.T("menu.reset");
+            BarItemsLabel.Text = Lang.T("menu.items");
+            BarHint.Text = Lang.T("set.bar_hint");
+            foreach (KeyValuePair<BarItem, CheckBox> pair in _barBoxes) pair.Value.Content = Lang.T("items." + BarSettings.KeyOf(pair.Key));
+            if (_bar != null)
+            {
+                FillSizes(_bar.Scale);
+                RebuildPreview();
+            }
 
             LangBox.Items.Clear();
             LangBox.Items.Add(Lang.T("menu.lang_auto"));
@@ -136,6 +206,89 @@ public sealed partial class SettingsPage : UserControl
             _driveSig = "";   // the disk names are written again with the new language
         }
         finally { _loading = false; }
+    }
+
+    /// <summary>Puts the current choices of the floating bar into the controls (without raising any event).</summary>
+    public void LoadBar(BarSettings settings)
+    {
+        _bar = settings;
+        bool before = _loading;
+        _loading = true;
+        try
+        {
+            BarShowSwitch.IsOn = settings.BarVisible;
+            BarCompactSwitch.IsOn = settings.Compact;
+            BarTopSwitch.IsOn = settings.Top;
+            foreach (KeyValuePair<BarItem, CheckBox> pair in _barBoxes) pair.Value.IsChecked = settings.Has(pair.Key);
+            FillSizes(settings.Scale);
+            RebuildPreview();
+        }
+        finally { _loading = before; }
+    }
+
+    /// <summary>The numbers of the moment for the preview of the bar.</summary>
+    public void ShowBarPreview(MonitorSnapshot snapshot, bool local, bool busy)
+    {
+        _lastSnapshot = snapshot;
+        _previewLocal = local;
+        _previewBusy = busy;
+        _preview?.Update(snapshot, local, busy);
+    }
+
+    /// <summary>Small, normal and big, plus the exact percentage when the size was changed with Ctrl + wheel.</summary>
+    private void FillSizes(double scale)
+    {
+        var wanted = new List<string>();
+        for (int i = 0; i < SizePresets.Length; i++)
+        {
+            string name = Lang.T(i == 0 ? "menu.small" : i == 1 ? "menu.normal" : "menu.big");
+            wanted.Add(name + " (" + Math.Round(SizePresets[i] * 100).ToString(Lang.Culture) + " %)");
+        }
+        int at = Array.FindIndex(SizePresets, p => Math.Abs(p - scale) < 0.02);
+        if (at < 0)
+        {
+            wanted.Add(Math.Round(scale * 100).ToString(Lang.Culture) + " %");
+            at = SizePresets.Length;
+        }
+        bool same = BarSizeBox.Items.Count == wanted.Count;
+        for (int i = 0; same && i < wanted.Count; i++) same = Equals(BarSizeBox.Items[i], wanted[i]);
+        if (!same)
+        {
+            BarSizeBox.Items.Clear();
+            foreach (string text in wanted) BarSizeBox.Items.Add(text);
+        }
+        if (BarSizeBox.SelectedIndex != at) BarSizeBox.SelectedIndex = at;
+    }
+
+    /// <summary>The same bar as on the screen, drawn here: it follows the choice of indicators and of style at once.</summary>
+    private void RebuildPreview()
+    {
+        if (_bar == null) return;
+        string sig = string.Join(",", _bar.Items) + "|" + _bar.Compact + "|" + Lang.Code;
+        if (sig == _barSig && _preview != null) return;
+        _barSig = sig;
+        var view = new BarView { IsHitTestVisible = false };
+        view.Configure(_bar.Items, _bar.Compact);
+        _preview = view;
+        BarPreviewBox.Child = view;
+        if (_lastSnapshot != null) view.Update(_lastSnapshot, _previewLocal, _previewBusy);
+    }
+
+    private void OnBarItemToggled(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        var chosen = new List<BarItem>();
+        foreach (BarItem item in BarSettings.AllItems)
+        {
+            if (_barBoxes[item].IsChecked == true) chosen.Add(item);
+        }
+        if (chosen.Count == 0 && _bar != null)
+        {
+            // the bar needs at least one indicator: the box that was just cleared comes back
+            LoadBar(_bar);
+            return;
+        }
+        BarItemsChanged?.Invoke(chosen);
     }
 
     private static void FillPresets(ComboBox box, int[] values, string unit, int current)

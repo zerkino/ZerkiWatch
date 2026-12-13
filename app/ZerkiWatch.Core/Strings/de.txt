@@ -4,3 +4,6 @@ ui.disk_read=Lesen {0}
 ui.disk_write=Schreiben {0}
 ui.tab_settings=Einstellungen
 err.oldscript=Die Skriptversion von ZerkiWatch (ZerkiWatch.bat) läuft noch.\nKlicken Sie mit der rechten Maustaste auf ihr Symbol neben der Uhr, wählen Sie Beenden und starten Sie dieses Programm erneut.
+menu.bar_show=Leiste anzeigen
+menu.compact=Schmale Leiste (eine Zeile)
+set.bar_hint=Ziehen Sie die Leiste an eine beliebige Stelle: Sie rastet an den Bildschirmrändern ein. Strg + Mausrad ändert die Größe, ein Rechtsklick öffnet das Menü, ein Klick auf INTERNET trennt oder stellt die Verbindung wieder her.

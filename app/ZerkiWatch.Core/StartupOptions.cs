@@ -6,6 +6,7 @@ namespace ZerkiWatch.Core;
 /// Command line of ZerkiWatch. Only for tests and screenshots (the normal start has no option):
 /// --demo (invented numbers, nothing is cut), --demo-cut (same, starting with Internet cut), --tab home|perf|settings, --lang xx, --size 1100x720, --quit-on-close.
 /// "tray" (or --tray) starts hidden near the clock: this is how the start with Windows launches the program.
+/// --bar shows the floating bar, --no-bar hides it (without them the bar follows the saved choice; the demo starts without it).
 /// </summary>
 public sealed class StartupOptions
 {
@@ -19,6 +20,9 @@ public sealed class StartupOptions
     /// <summary>Start without showing the window (only the icon near the clock).</summary>
     public bool Tray { get; init; }
 
+    /// <summary>True = show the floating bar, false = do not, null = as saved (the demo then starts without it).</summary>
+    public bool? Bar { get; init; }
+
     public string Tab { get; init; } = "home";
 
     public string? Lang { get; init; }
@@ -30,6 +34,7 @@ public sealed class StartupOptions
     public static StartupOptions Parse(IEnumerable<string> args)
     {
         bool demo = false, demoCut = false, quitOnClose = false, tray = false;
+        bool? bar = null;
         string tab = "home";
         string? lang = null;
         int width = 1060, height = 700;
@@ -52,6 +57,8 @@ public sealed class StartupOptions
                 case "--quit-on-close": quitOnClose = true; break;
                 case "--tray":
                 case "tray": tray = true; break;
+                case "--bar": bar = true; break;
+                case "--no-bar": bar = false; break;
                 case "--tab":
                     value ??= i + 1 < a.Length ? a[++i] : null;
                     if (value != null) tab = value.Trim().ToLowerInvariant();
@@ -76,6 +83,6 @@ public sealed class StartupOptions
                     break;
             }
         }
-        return new StartupOptions { Demo = demo, DemoCut = demoCut, QuitOnClose = quitOnClose, Tray = tray, Tab = tab, Lang = lang, Width = width, Height = height };
+        return new StartupOptions { Demo = demo, DemoCut = demoCut, QuitOnClose = quitOnClose, Tray = tray, Bar = bar, Tab = tab, Lang = lang, Width = width, Height = height };
     }
 }
