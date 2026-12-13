@@ -256,9 +256,8 @@ internal abstract class FloatingWindow : Window
     public void Keep()
     {
         if (!IsShown) return;
-        if (_top) Native.Raise(_hwnd, true);
+        if (_top && !_pressed) Native.Raise(_hwnd, true);
         _keepTicks++;
-        if (Native.FrameCameBack(_hwnd)) AppLog.Info("floating window: the frame came back and was removed again: " + Title);
         if (_keepTicks == 3) AppLog.Info("floating window state: " + Title + " " + Native.Describe(_hwnd));
         if (_keepTicks % 5 == 0) EnsureOnScreen();
         // dragged to a screen with another zoom: the pixel size follows

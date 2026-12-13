@@ -123,7 +123,8 @@ internal static class Native
     /// <summary>
     /// No button in the taskbar, no place in Alt+Tab, and a click on the window never takes the focus away from the program in use.
     /// No frame of any kind either: the Windows setup of the robot drew a raised edge of 3 pixels around a window that had lost its title bar
-    /// (and took 3 pixels of the content on each side), so the window styles are removed and the frame is also refused at its root.
+    /// (and took 3 pixels of the content on each side). WinUI gives the window a dialog frame style again and again, so the styles do not
+    /// hold: the frame is refused at its root, the window procedure says that the whole window is the client area (see NoFrame).
     /// </summary>
     public static void MakeToolWindow(IntPtr hwnd)
     {
@@ -157,22 +158,6 @@ internal static class Native
         style |= WsPopup;
         SetWindowLongPtr(hwnd, GwlStyle, new IntPtr(unchecked((int)(uint)style)));
         SetWindowPos(hwnd, IntPtr.Zero, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoZOrder | SwpNoActivate | SwpFrameChanged);
-    }
-
-    /// <summary>True (and fixed) when the window system has given a title bar or a sizing border back to the window.</summary>
-    public static bool FrameCameBack(IntPtr hwnd)
-    {
-        try
-        {
-            long style = GetWindowLongPtr(hwnd, GwlStyle).ToInt64() & 0xFFFFFFFFL;
-            if ((style & (WsCaption | WsThickFrame)) == 0) return false;
-            StripFrame(hwnd);
-            return true;
-        }
-        catch (Exception)
-        {
-            return false;
-        }
     }
 
     /// <summary>Styles and sizes of the window, for the log ("window" is the whole window, "client" the part that holds the content: they must be the same).</summary>

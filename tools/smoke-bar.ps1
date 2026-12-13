@@ -18,12 +18,22 @@ public static class ZwInput {
     [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
-    public const uint LEFTDOWN = 0x0002, LEFTUP = 0x0004, RIGHTDOWN = 0x0008, RIGHTUP = 0x0010, WHEEL = 0x0800;
+    [DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);
+    public const uint MOVE = 0x0001, ABSOLUTE = 0x8000, LEFTDOWN = 0x0002, LEFTUP = 0x0004, RIGHTDOWN = 0x0008, RIGHTUP = 0x0010, WHEEL = 0x0800;
 
-    public static void Move(int x, int y) { SetCursorPos(x, y); Thread.Sleep(120); }
+    // The cursor goes there AND the system receives a real mouse movement (applications that read pointer input, like WinUI, only see the second).
+    public static void MoveTo(int x, int y) {
+        SetCursorPos(x, y);
+        int w = GetSystemMetrics(0), h = GetSystemMetrics(1);
+        uint ax = (uint)Math.Round(x * 65535.0 / (w - 1));
+        uint ay = (uint)Math.Round(y * 65535.0 / (h - 1));
+        mouse_event(MOVE | ABSOLUTE, ax, ay, 0, UIntPtr.Zero);
+    }
+
+    public static void Move(int x, int y) { MoveTo(x, y); Thread.Sleep(120); }
 
     public static void Click(int x, int y) {
-        SetCursorPos(x, y); Thread.Sleep(150);
+        MoveTo(x, y); Thread.Sleep(150);
         mouse_event(LEFTDOWN, 0, 0, 0, UIntPtr.Zero); Thread.Sleep(80);
         mouse_event(LEFTUP, 0, 0, 0, UIntPtr.Zero); Thread.Sleep(150);
     }
@@ -33,22 +43,22 @@ public static class ZwInput {
     }
 
     public static void RightClick(int x, int y) {
-        SetCursorPos(x, y); Thread.Sleep(150);
+        MoveTo(x, y); Thread.Sleep(150);
         mouse_event(RIGHTDOWN, 0, 0, 0, UIntPtr.Zero); Thread.Sleep(80);
         mouse_event(RIGHTUP, 0, 0, 0, UIntPtr.Zero); Thread.Sleep(150);
     }
 
     public static void Drag(int x, int y, int dx, int dy) {
-        SetCursorPos(x, y); Thread.Sleep(200);
+        MoveTo(x, y); Thread.Sleep(200);
         mouse_event(LEFTDOWN, 0, 0, 0, UIntPtr.Zero); Thread.Sleep(200);
         int steps = 14;
-        for (int i = 1; i <= steps; i++) { SetCursorPos(x + dx * i / steps, y + dy * i / steps); Thread.Sleep(40); }
+        for (int i = 1; i <= steps; i++) { MoveTo(x + dx * i / steps, y + dy * i / steps); Thread.Sleep(40); }
         Thread.Sleep(200);
         mouse_event(LEFTUP, 0, 0, 0, UIntPtr.Zero); Thread.Sleep(200);
     }
 
     public static void CtrlWheel(int x, int y, int notches) {
-        SetCursorPos(x, y); Thread.Sleep(200);
+        MoveTo(x, y); Thread.Sleep(200);
         keybd_event(0x11, 0, 0, UIntPtr.Zero); Thread.Sleep(100);
         for (int i = 0; i < Math.Abs(notches); i++) {
             mouse_event(WHEEL, 0, 0, unchecked((uint)(notches > 0 ? 120 : -120)), UIntPtr.Zero);
@@ -109,7 +119,7 @@ if ($text -match 'floating window state: ZerkiWatch - bar .*?window=(\d+)x(\d+) 
 } else {
     Check $false 'the log tells the size of the window and of its client area'
 }
-Check (-not ($text -match 'the frame came back')) 'the window system does not give a frame back to the bar'
+if ($text -match 'floating window state: ZerkiWatch - bar (style=\S+ exstyle=\S+)') { Write-Host ('styles of the bar: ' + $Matches[1]) }
 
 # 1. hover: one tooltip on each kind of part (RAM gauge, download, mode), photographed close up
 [ZwInput]::Move($xGauge - 30, $y)
