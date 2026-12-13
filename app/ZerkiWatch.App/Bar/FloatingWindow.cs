@@ -284,12 +284,14 @@ internal abstract class FloatingWindow : Window
         }
     }
 
+    // The list given by Windows is read by position: walking it with foreach fails in the WinRT projection (InvalidCastException).
     private static List<PxRect> Screens()
     {
         var list = new List<PxRect>();
-        foreach (DisplayArea area in DisplayArea.FindAll())
+        IReadOnlyList<DisplayArea> areas = DisplayArea.FindAll();
+        for (int i = 0; i < areas.Count; i++)
         {
-            RectInt32 r = area.OuterBounds;
+            RectInt32 r = areas[i].OuterBounds;
             list.Add(new PxRect(r.X, r.Y, r.Width, r.Height));
         }
         return list;
@@ -298,9 +300,10 @@ internal abstract class FloatingWindow : Window
     private static List<PxRect> WorkAreas()
     {
         var list = new List<PxRect>();
-        foreach (DisplayArea area in DisplayArea.FindAll())
+        IReadOnlyList<DisplayArea> areas = DisplayArea.FindAll();
+        for (int i = 0; i < areas.Count; i++)
         {
-            RectInt32 r = area.WorkArea;
+            RectInt32 r = areas[i].WorkArea;
             list.Add(new PxRect(r.X, r.Y, r.Width, r.Height));
         }
         return list;
