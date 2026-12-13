@@ -6,12 +6,21 @@ namespace ZerkiWatch.Bar;
 /// <summary>The few Windows calls that the floating windows need (plain calls, no extra library).</summary>
 internal static class Native
 {
+    private const int GwlStyle = -16;
     private const int GwlExStyle = -20;
+    private const long WsCaption = 0x00C00000L;
+    private const long WsThickFrame = 0x00040000L;
+    private const long WsExDlgModalFrame = 0x00000001L;
     private const long WsExToolWindow = 0x00000080L;
+    private const long WsExWindowEdge = 0x00000100L;
+    private const long WsExClientEdge = 0x00000200L;
+    private const long WsExStaticEdge = 0x00020000L;
     private const long WsExNoActivate = 0x08000000L;
     private const uint SwpNoSize = 0x0001;
     private const uint SwpNoMove = 0x0002;
+    private const uint SwpNoZOrder = 0x0004;
     private const uint SwpNoActivate = 0x0010;
+    private const uint SwpFrameChanged = 0x0020;
     private const int SwHide = 0;
     private const int SwShowNoActivate = 4;
     private const int DwmWindowCornerPreference = 33;
@@ -41,6 +50,24 @@ internal static class Native
     [DllImport("user32.dll")]
     public static extern bool GetCursorPos(out Pt point);
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Rect
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr FindWindow(string className, string? title);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string className, string? title);
+
+    [DllImport("user32.dll")]
+    private static extern bool GetWindowRect(IntPtr hwnd, out Rect rect);
+
     [DllImport("user32.dll")]
     private static extern uint GetDpiForWindow(IntPtr hwnd);
 
@@ -68,12 +95,37 @@ internal static class Native
         return dpi == 0 ? 1.0 : dpi / 96.0;
     }
 
-    /// <summary>No button in the taskbar, no place in Alt+Tab, and a click on the window never takes the focus away from the program in use.</summary>
+    /// <summary>
+    /// No button in the taskbar, no place in Alt+Tab, and a click on the window never takes the focus away from the program in use.
+    /// No frame of any kind either (some Windows setups would draw a raised edge around a window that has lost its title bar).
+    /// </summary>
     public static void MakeToolWindow(IntPtr hwnd)
     {
-        long style = GetWindowLongPtr(hwnd, GwlExStyle).ToInt64();
-        style |= WsExToolWindow | WsExNoActivate;
-        SetWindowLongPtr(hwnd, GwlExStyle, new IntPtr(style));
+        long ex = GetWindowLongPtr(hwnd, GwlExStyle).ToInt64();
+        ex |= WsExToolWindow | WsExNoActivate;
+        ex &= ~(WsExDlgModalFrame | WsExWindowEdge | WsExClientEdge | WsExStaticEdge);
+        SetWindowLongPtr(hwnd, GwlExStyle, new IntPtr(ex));
+        long style = GetWindowLongPtr(hwnd, GwlStyle).ToInt64();
+        style &= ~(WsCaption | WsThickFrame);
+        SetWindowLongPtr(hwnd, GwlStyle, new IntPtr(style));
+        SetWindowPos(hwnd, IntPtr.Zero, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoZOrder | SwpNoActivate | SwpFrameChanged);
+    }
+
+    /// <summary>Left edge of the notification area of the taskbar (icons and clock) on the main screen, in pixels; null when Windows does not tell.</summary>
+    public static int? TrayLeft()
+    {
+        try
+        {
+            IntPtr taskbar = FindWindow("Shell_TrayWnd", null);
+            if (taskbar == IntPtr.Zero) return null;
+            IntPtr tray = FindWindowEx(taskbar, IntPtr.Zero, "TrayNotifyWnd", null);
+            if (tray == IntPtr.Zero) return null;
+            return GetWindowRect(tray, out Rect r) ? r.Left : null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     /// <summary>Windows 11: rounded corners drawn by the system and no frame line. Older Windows ignore the request (see RoundRegion).</summary>

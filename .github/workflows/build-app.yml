@@ -23,6 +23,7 @@ on:
       - 'tools/smoke-app.ps1'
       - 'tools/smoke-instance.ps1'
       - 'tools/zw-common.ps1'
+      - 'tools/smoke-bar.ps1'
       - '.github/workflows/build-app.yml'
 permissions:
   contents: write
@@ -94,6 +95,11 @@ jobs:
             if ($LASTEXITCODE -ne 0) { $fail++ }
           }
           if ($fail -gt 0) { Write-Host ('FAILED: ' + $fail); exit 1 }
+      - name: Floating bar used like a person would (hover, right-click menu, click, drag, Ctrl + wheel, double click)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File tools\smoke-bar.ps1 -Exe "$PWD\publish\ZerkiWatch.exe"
       - name: Zip + SHA256
         shell: powershell
         run: |

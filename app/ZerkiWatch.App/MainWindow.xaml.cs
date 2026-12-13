@@ -302,6 +302,7 @@ public sealed partial class MainWindow : Window
     {
         Home.ShowMode(_mode);
         bool local = _mode.Mode == NetMode.Local;
+        AppLog.Info("mode: " + (local ? "LOCAL (Internet cut)" : "INTERNET") + (_mode.Busy ? " (changing)" : ""));
         TitleDot.Fill = Palette.Brush(local ? "ZwRed" : "ZwGreen");
         _tray.SetState(local, "ZerkiWatch - " + Lang.T(local ? "short.local" : "short.on"));
         UpdateBar(_monitor.Latest);

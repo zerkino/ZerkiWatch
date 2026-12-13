@@ -74,7 +74,8 @@ public static class BarGeometry
     }
 
     /// <summary>
-    /// First place of the bar: in the taskbar, left of the clock, when the taskbar is at the bottom; else just above the bottom edge.
+    /// First place of the bar: in the taskbar, left of the clock, when the taskbar is at the bottom and the bar fits in it
+    /// (or sticks out of it by a few pixels only: it then rests on the bottom edge of the screen); else just above the bottom edge.
     /// </summary>
     /// <param name="screen">The whole screen.</param>
     /// <param name="work">The screen without the taskbar.</param>
@@ -82,8 +83,11 @@ public static class BarGeometry
     /// <param name="clockGap">Space left on the right for the clock and the icons.</param>
     public static PxPoint DefaultPosition(int width, int height, PxRect screen, PxRect work, int margin, int clockGap)
     {
+        const int StickOut = 12;
         int taskbar = screen.Bottom - work.Bottom;
-        int y = taskbar > 0 ? work.Bottom + (taskbar - height) / 2 : work.Bottom - height - margin;
+        int y = taskbar > 0 && height <= taskbar + StickOut
+            ? Math.Min(work.Bottom + (taskbar - height) / 2, screen.Bottom - height)
+            : work.Bottom - height - margin;
         int x = work.Right - width - clockGap;
         if (x < work.X) x = work.X + margin;
         return new PxPoint(x, y);

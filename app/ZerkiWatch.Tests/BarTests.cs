@@ -235,9 +235,24 @@ public class BarGeometryTests
     [Fact]
     public void DefaultPlaceIsInTheTaskbarLeftOfTheClock()
     {
-        PxPoint p = BarGeometry.DefaultPosition(700, 46, Screen, Work, 12, 240);
+        PxPoint p = BarGeometry.DefaultPosition(700, 36, Screen, Work, 12, 240);
         Assert.Equal(1920 - 700 - 240, p.X);
-        Assert.Equal(1040 + (40 - 46) / 2, p.Y);   // centred in the 40 px taskbar
+        Assert.Equal(1040 + (40 - 36) / 2, p.Y);   // centred in the 40 px taskbar
+    }
+
+    [Fact]
+    public void ABarJustTallerThanTheTaskbarRestsOnTheBottomEdgeOfTheScreen()
+    {
+        // 46 px in a 40 px taskbar: centring it would push its lower edge off the screen
+        PxPoint p = BarGeometry.DefaultPosition(700, 46, Screen, Work, 12, 240);
+        Assert.Equal(1080 - 46, p.Y);
+    }
+
+    [Fact]
+    public void ABarMuchTallerThanTheTaskbarSitsAboveIt()
+    {
+        PxPoint p = BarGeometry.DefaultPosition(700, 69, Screen, Work, 12, 240);   // size 150 %
+        Assert.Equal(1040 - 69 - 12, p.Y);
     }
 
     [Fact]

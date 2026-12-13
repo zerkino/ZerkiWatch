@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Microsoft.UI.Xaml;
 using ZerkiWatch.Core.Bar;
+using ZerkiWatch.Core.Diagnostics;
 using ZerkiWatch.Core.Monitoring;
 
 namespace ZerkiWatch.Bar;
@@ -49,7 +50,15 @@ internal sealed class BarWindow : FloatingWindow
 
     protected override PxPoint DefaultPlace(int width, int height, PxRect screen, PxRect work, double dpi)
     {
-        return BarGeometry.DefaultPosition(width, height, screen, work, (int)Math.Round(12 * dpi), (int)Math.Round(240 * dpi));
+        // as close to the clock and the icons as they allow (Windows tells where that area starts); else a fixed gap
+        int clockGap = (int)Math.Round(240 * dpi);
+        int? tray = Native.TrayLeft();
+        if (tray is int left && left >= work.X + work.Width / 2 && left <= work.Right)
+        {
+            clockGap = work.Right - left + (int)Math.Round(8 * dpi);
+            AppLog.Info("taskbar: the notification area starts at x=" + left);
+        }
+        return BarGeometry.DefaultPosition(width, height, screen, work, (int)Math.Round(12 * dpi), clockGap);
     }
 
     protected override void OnShown()
