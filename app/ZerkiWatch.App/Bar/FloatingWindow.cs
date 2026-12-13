@@ -87,7 +87,7 @@ internal abstract class FloatingWindow : Window
     public event Action? ScaleChanged;
 
     /// <summary>The window appeared or went away.</summary>
-    public event Action? VisibilityChanged;
+    public event Action? ShownChanged;
 
     public bool IsShown { get; private set; }
 
@@ -249,7 +249,7 @@ internal abstract class FloatingWindow : Window
         {
             Native.Hide(_hwnd);
         }
-        VisibilityChanged?.Invoke();
+        ShownChanged?.Invoke();
     }
 
     /// <summary>Once a second: stays above the other windows (the taskbar jumps over it when it is clicked) and comes back when its screen has gone.</summary>

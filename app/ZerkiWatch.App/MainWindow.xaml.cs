@@ -143,7 +143,7 @@ public sealed partial class MainWindow : Window
         _bar.MenuRequested += (x, y) => _queue.TryEnqueue(() => OnBarMenu(x, y));   // the menu waits for its own click: after this event is over
         _bar.Moved += OnBarMoved;
         _bar.ScaleChanged += OnBarScaleChanged;
-        _bar.VisibilityChanged += UpdateSlow;
+        _bar.ShownChanged += UpdateSlow;
 
         _mode.Changed += (_, _) => _queue.TryEnqueue(OnModeChanged);
         _mode.TimedCutStarted += (_, until) => _queue.TryEnqueue(() =>

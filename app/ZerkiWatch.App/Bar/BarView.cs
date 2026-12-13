@@ -443,7 +443,7 @@ internal sealed class GaugeSegment : BarSegment
 /// The floating bar itself: the indicators the user chose, side by side, in the full style (numbers with curves and meters)
 /// or the slim style (one line).
 /// </summary>
-internal sealed class BarView : Border
+internal sealed class BarView : Grid
 {
     public const double FullHeight = 46;
     public const double SlimHeight = 34;
@@ -462,7 +462,7 @@ internal sealed class BarView : Border
         gradient.GradientStops.Add(new GradientStop { Color = Palette.Col("ZwBarTop"), Offset = 0 });
         gradient.GradientStops.Add(new GradientStop { Color = Palette.Col("ZwBarBottom"), Offset = 1 });
         Background = gradient;
-        Child = _row;
+        Children.Add(_row);
     }
 
     /// <summary>From the left edge of the bar to the end of the mode indicator (a click there cuts or restores Internet), in layout units. 0 when the mode is not shown.</summary>
