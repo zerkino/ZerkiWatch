@@ -19,7 +19,7 @@ public static class ZwInput {
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);
-    public const uint MOVE = 0x0001, ABSOLUTE = 0x8000, LEFTDOWN = 0x0002, LEFTUP = 0x0004, RIGHTDOWN = 0x0008, RIGHTUP = 0x0010, WHEEL = 0x0800;
+    public const uint EvMove = 0x0001, EvAbsolute = 0x8000, LEFTDOWN = 0x0002, LEFTUP = 0x0004, RIGHTDOWN = 0x0008, RIGHTUP = 0x0010, WHEEL = 0x0800;
 
     // The cursor goes there AND the system receives a real mouse movement (applications that read pointer input, like WinUI, only see the second).
     public static void MoveTo(int x, int y) {
@@ -27,7 +27,7 @@ public static class ZwInput {
         int w = GetSystemMetrics(0), h = GetSystemMetrics(1);
         uint ax = (uint)Math.Round(x * 65535.0 / (w - 1));
         uint ay = (uint)Math.Round(y * 65535.0 / (h - 1));
-        mouse_event(MOVE | ABSOLUTE, ax, ay, 0, UIntPtr.Zero);
+        mouse_event(EvMove | EvAbsolute, ax, ay, 0, UIntPtr.Zero);
     }
 
     public static void Move(int x, int y) { MoveTo(x, y); Thread.Sleep(120); }
