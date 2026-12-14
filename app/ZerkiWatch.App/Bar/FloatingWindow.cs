@@ -242,6 +242,7 @@ internal abstract class FloatingWindow : Window
             EnsureOnScreen();
             Native.ShowNoActivate(_hwnd);
             Native.Raise(_hwnd, _top);
+            Probe();
             OnShown();
             AppLog.Info("floating window shown: " + Title + " at " + AppWindow.Position.X + "," + AppWindow.Position.Y + " size " + AppWindow.Size.Width + "x" + AppWindow.Size.Height + " zoom " + Native.Dpi(_hwnd).ToString("0.00") + " " + Native.Describe(_hwnd));
         }
@@ -250,6 +251,43 @@ internal abstract class FloatingWindow : Window
             Native.Hide(_hwnd);
         }
         ShownChanged?.Invoke();
+    }
+
+    private bool _probed;
+
+    /// <summary>Experiment (only with the variable ZW_BAR_PROBE): which way wakes up the hover of a window that was never active?</summary>
+    private void Probe()
+    {
+        if (_probed) return;
+        _probed = true;
+        if (!int.TryParse(Environment.GetEnvironmentVariable("ZW_BAR_PROBE"), out int variant) || variant == 0) return;
+        try
+        {
+            IntPtr before = Native.Foreground();
+            switch (variant)
+            {
+                case 1:
+                    AppWindow.Show(false);
+                    break;
+                case 2:
+                    Activate();
+                    if (before != IntPtr.Zero && Native.Foreground() != before) Native.GiveForegroundBack(before);
+                    break;
+                case 4:
+                    var button = new Button { Width = 1, Height = 1, Opacity = 0, IsTabStop = true };
+                    _root.Children.Add(button);
+                    button.Focus(FocusState.Programmatic);
+                    break;
+                default:
+                    Native.Probe(_hwnd, variant);
+                    break;
+            }
+            AppLog.Info("probe " + variant + ": foreground " + before + " then " + Native.Foreground() + ", focus " + Native.FocusWindow());
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("probe " + variant, ex);
+        }
     }
 
     /// <summary>Once a second: stays above the other windows (the taskbar jumps over it when it is clicked) and comes back when its screen has gone.</summary>

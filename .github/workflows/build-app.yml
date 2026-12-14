@@ -24,6 +24,7 @@ on:
       - 'tools/smoke-instance.ps1'
       - 'tools/zw-common.ps1'
       - 'tools/smoke-bar.ps1'
+      - 'tools/smoke-hover.ps1'
       - '.github/workflows/build-app.yml'
 permissions:
   contents: write
@@ -100,6 +101,11 @@ jobs:
         continue-on-error: true
         shell: powershell
         run: powershell -ExecutionPolicy Bypass -File tools\smoke-bar.ps1 -Exe "$PWD\publish\ZerkiWatch.exe"
+      - name: Experiment - which way wakes up the hover of the bar before the first click
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File tools\smoke-hover.ps1 -Exe "$PWD\publish\ZerkiWatch.exe"
       - name: Zip + SHA256
         shell: powershell
         run: |
