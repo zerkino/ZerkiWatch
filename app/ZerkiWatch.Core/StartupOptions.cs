@@ -6,7 +6,8 @@ namespace ZerkiWatch.Core;
 /// Command line of ZerkiWatch. Only for tests and screenshots (the normal start has no option):
 /// --demo (invented numbers, nothing is cut), --demo-cut (same, starting with Internet cut), --tab home|perf|settings, --lang xx, --size 1100x720, --quit-on-close.
 /// "tray" (or --tray) starts hidden near the clock: this is how the start with Windows launches the program.
-/// --bar shows the floating bar, --no-bar hides it (without them the bar follows the saved choice; the demo starts without it).
+/// --bar shows the floating bar, --no-bar hides it (without them the bar follows the saved choice; the demo starts without it);
+/// --widget and --no-widget do the same for the desktop widget; --scroll 400 scrolls the Settings tab down (to photograph its lower cards).
 /// </summary>
 public sealed class StartupOptions
 {
@@ -23,9 +24,15 @@ public sealed class StartupOptions
     /// <summary>True = show the floating bar, false = do not, null = as saved (the demo then starts without it).</summary>
     public bool? Bar { get; init; }
 
+    /// <summary>True = show the desktop widget, false = do not, null = as saved (the demo then starts without it).</summary>
+    public bool? Widget { get; init; }
+
     public string Tab { get; init; } = "home";
 
     public string? Lang { get; init; }
+
+    /// <summary>How far the Settings tab is scrolled down at the start, in layout units (0 = at the top).</summary>
+    public double Scroll { get; init; }
 
     public int Width { get; init; } = 1060;
 
@@ -35,9 +42,11 @@ public sealed class StartupOptions
     {
         bool demo = false, demoCut = false, quitOnClose = false, tray = false;
         bool? bar = null;
+        bool? widget = null;
         string tab = "home";
         string? lang = null;
         int width = 1060, height = 700;
+        double scroll = 0;
         string[] a = args.ToArray();
         for (int i = 0; i < a.Length; i++)
         {
@@ -59,6 +68,8 @@ public sealed class StartupOptions
                 case "tray": tray = true; break;
                 case "--bar": bar = true; break;
                 case "--no-bar": bar = false; break;
+                case "--widget": widget = true; break;
+                case "--no-widget": widget = false; break;
                 case "--tab":
                     value ??= i + 1 < a.Length ? a[++i] : null;
                     if (value != null) tab = value.Trim().ToLowerInvariant();
@@ -66,6 +77,10 @@ public sealed class StartupOptions
                 case "--lang":
                     value ??= i + 1 < a.Length ? a[++i] : null;
                     if (!string.IsNullOrWhiteSpace(value)) lang = value.Trim().ToLowerInvariant();
+                    break;
+                case "--scroll":
+                    value ??= i + 1 < a.Length ? a[++i] : null;
+                    if (value != null && double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double sc)) scroll = Math.Max(0, Math.Min(20000, sc));
                     break;
                 case "--size":
                     value ??= i + 1 < a.Length ? a[++i] : null;
@@ -83,6 +98,6 @@ public sealed class StartupOptions
                     break;
             }
         }
-        return new StartupOptions { Demo = demo, DemoCut = demoCut, QuitOnClose = quitOnClose, Tray = tray, Bar = bar, Tab = tab, Lang = lang, Width = width, Height = height };
+        return new StartupOptions { Demo = demo, DemoCut = demoCut, QuitOnClose = quitOnClose, Tray = tray, Bar = bar, Widget = widget, Tab = tab, Lang = lang, Scroll = scroll, Width = width, Height = height };
     }
 }

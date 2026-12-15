@@ -1,0 +1,69 @@
+# tools/zw-input.ps1 - drives the mouse and the keyboard like a person, for the smoke tests of the floating windows
+# (dot-sourced, Windows PowerShell 5.1 on the CI runner). The cursor goes there AND the system receives a real mouse movement,
+# the clicks, the wheel and the keys are the same calls as a real mouse and keyboard (SetCursorPos, mouse_event, keybd_event).
+Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+using System.Threading;
+public static class ZwInput {
+    [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+    [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+    [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);
+    public const uint EvMove = 0x0001, EvAbsolute = 0x8000, LEFTDOWN = 0x0002, LEFTUP = 0x0004, RIGHTDOWN = 0x0008, RIGHTUP = 0x0010, WHEEL = 0x0800;
+
+    // The cursor goes there AND the system receives a real mouse movement (applications that read pointer input, like WinUI, only see the second).
+    public static void MoveTo(int x, int y) {
+        SetCursorPos(x, y);
+        int w = GetSystemMetrics(0), h = GetSystemMetrics(1);
+        uint ax = (uint)Math.Round(x * 65535.0 / (w - 1));
+        uint ay = (uint)Math.Round(y * 65535.0 / (h - 1));
+        mouse_event(EvMove | EvAbsolute, ax, ay, 0, UIntPtr.Zero);
+    }
+
+    public static void Move(int x, int y) { MoveTo(x, y); Thread.Sleep(120); }
+
+    public static void Click(int x, int y) {
+        MoveTo(x, y); Thread.Sleep(150);
+        mouse_event(LEFTDOWN, 0, 0, 0, UIntPtr.Zero); Thread.Sleep(80);
+        mouse_event(LEFTUP, 0, 0, 0, UIntPtr.Zero); Thread.Sleep(150);
+    }
+
+    public static void DoubleClick(int x, int y) {
+        Click(x, y); Thread.Sleep(60); Click(x, y);
+    }
+
+    public static void RightClick(int x, int y) {
+        MoveTo(x, y); Thread.Sleep(150);
+        mouse_event(RIGHTDOWN, 0, 0, 0, UIntPtr.Zero); Thread.Sleep(80);
+        mouse_event(RIGHTUP, 0, 0, 0, UIntPtr.Zero); Thread.Sleep(150);
+    }
+
+    public static void Drag(int x, int y, int dx, int dy) {
+        MoveTo(x, y); Thread.Sleep(200);
+        mouse_event(LEFTDOWN, 0, 0, 0, UIntPtr.Zero); Thread.Sleep(200);
+        int steps = 14;
+        for (int i = 1; i <= steps; i++) { MoveTo(x + dx * i / steps, y + dy * i / steps); Thread.Sleep(40); }
+        Thread.Sleep(200);
+        mouse_event(LEFTUP, 0, 0, 0, UIntPtr.Zero); Thread.Sleep(200);
+    }
+
+    public static void CtrlWheel(int x, int y, int notches) {
+        MoveTo(x, y); Thread.Sleep(200);
+        keybd_event(0x11, 0, 0, UIntPtr.Zero); Thread.Sleep(100);
+        for (int i = 0; i < Math.Abs(notches); i++) {
+            mouse_event(WHEEL, 0, 0, unchecked((uint)(notches > 0 ? 120 : -120)), UIntPtr.Zero);
+            Thread.Sleep(120);
+        }
+        keybd_event(0x11, 0, 2, UIntPtr.Zero); Thread.Sleep(200);
+    }
+
+    public static void Key(byte vk) {
+        keybd_event(vk, 0, 0, UIntPtr.Zero); Thread.Sleep(60);
+        keybd_event(vk, 0, 2, UIntPtr.Zero); Thread.Sleep(200);
+    }
+}
+'@
+[void][ZwInput]::SetProcessDPIAware()

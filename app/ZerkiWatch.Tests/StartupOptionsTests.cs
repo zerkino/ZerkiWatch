@@ -71,4 +71,25 @@ public class StartupOptionsTests
         Assert.False(StartupOptions.Parse(new[] { "--no-bar", "--tab", "perf" }).Bar);
         Assert.False(StartupOptions.Parse(new[] { "--BAR", "--No-Bar" }).Bar);   // the last one wins
     }
+
+    [Fact]
+    public void TheWidgetFollowsTheSavedChoiceUnlessTheCommandLineSaysOtherwise()
+    {
+        Assert.Null(StartupOptions.Parse(Array.Empty<string>()).Widget);
+        Assert.True(StartupOptions.Parse(new[] { "--demo", "--widget" }).Widget);
+        Assert.False(StartupOptions.Parse(new[] { "--no-widget" }).Widget);
+        Assert.False(StartupOptions.Parse(new[] { "--widget", "--no-widget" }).Widget);   // the last one wins
+        Assert.Null(StartupOptions.Parse(new[] { "--bar" }).Widget);                       // the bar and the widget are independent
+    }
+
+    [Fact]
+    public void TheSettingsTabCanBeScrolledForScreenshots()
+    {
+        Assert.Equal(0, StartupOptions.Parse(Array.Empty<string>()).Scroll);
+        Assert.Equal(400, StartupOptions.Parse(new[] { "--tab", "settings", "--scroll", "400" }).Scroll);
+        Assert.Equal(12.5, StartupOptions.Parse(new[] { "--scroll=12.5" }).Scroll);
+        Assert.Equal(0, StartupOptions.Parse(new[] { "--scroll", "-30" }).Scroll);        // never negative
+        Assert.Equal(0, StartupOptions.Parse(new[] { "--scroll", "abc" }).Scroll);        // not a number: ignored
+        Assert.Equal(20000, StartupOptions.Parse(new[] { "--scroll", "999999" }).Scroll);
+    }
 }

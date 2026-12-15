@@ -37,4 +37,38 @@ public static class BarFormat
         if (double.IsNaN(percent) || percent < 0) return 0;
         return Math.Min(1.0, percent / 100.0);
     }
+
+    private static readonly double[] DialSteps = { 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000 };
+
+    /// <summary>
+    /// Speed (in Mbps) at which the ring of the widget is full. It follows what the connection really does (the recent peak plus a quarter),
+    /// rounded up to 10, 20, 50, 100, 200, 500, 1000... so that the ring does not jump at every change, and never above the speed of the link
+    /// (a 100 Mbps cable fills the ring at 100) nor below the peak. At least 10.
+    /// </summary>
+    public static double DialMax(IEnumerable<double> recent, double current, double linkMbps)
+    {
+        double peak = Clean(current);
+        foreach (double v in recent) peak = Math.Max(peak, Clean(v));
+        double wanted = peak * 1.25;
+        double max = wanted;   // beyond the last step of the list: full at the peak (plus a quarter) itself
+        foreach (double step in DialSteps)
+        {
+            if (step >= wanted)
+            {
+                max = step;
+                break;
+            }
+        }
+        if (linkMbps > 0 && max > linkMbps) max = Math.Max(linkMbps, peak);
+        return Math.Max(10, max);
+    }
+
+    /// <summary>How much of the ring is drawn: 0 to 1.</summary>
+    public static double DialFraction(double mbps, double max)
+    {
+        if (max <= 0) return 0;
+        return Math.Max(0, Math.Min(1.0, Clean(mbps) / max));
+    }
+
+    private static double Clean(double v) => double.IsNaN(v) || double.IsInfinity(v) || v < 0 ? 0 : v;
 }

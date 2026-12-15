@@ -81,24 +81,6 @@ internal static class Native
     [DllImport("user32.dll")]
     private static extern bool GetClientRect(IntPtr hwnd, out Rect rect);
 
-    [DllImport("user32.dll")]
-    private static extern IntPtr GetWindow(IntPtr hwnd, uint command);
-
-    [DllImport("user32.dll")]
-    private static extern IntPtr SetFocus(IntPtr hwnd);
-
-    [DllImport("user32.dll")]
-    private static extern IntPtr GetFocus();
-
-    [DllImport("user32.dll", EntryPoint = "SendMessageW")]
-    private static extern IntPtr SendMessage(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
-
-    [DllImport("user32.dll")]
-    private static extern IntPtr GetForegroundWindow();
-
-    [DllImport("user32.dll")]
-    private static extern bool SetForegroundWindow(IntPtr hwnd);
-
     private delegate IntPtr WindowProc(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
 
     [DllImport("user32.dll", EntryPoint = "CallWindowProcW")]
@@ -176,26 +158,6 @@ internal static class Native
         style |= WsPopup;
         SetWindowLongPtr(hwnd, GwlStyle, new IntPtr(unchecked((int)(uint)style)));
         SetWindowPos(hwnd, IntPtr.Zero, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoZOrder | SwpNoActivate | SwpFrameChanged);
-    }
-
-    public static IntPtr Foreground() => GetForegroundWindow();
-
-    public static IntPtr FocusWindow() => GetFocus();
-
-    public static void GiveForegroundBack(IntPtr hwnd) => SetForegroundWindow(hwnd);
-
-    /// <summary>Test of ways to wake up the pointer input of a window that was never active (see FloatingWindow.Probe).</summary>
-    public static void Probe(IntPtr hwnd, int variant)
-    {
-        if (variant == 3 || variant == 6)
-        {
-            IntPtr child = GetWindow(hwnd, 5);   // GW_CHILD: the window that holds the content
-            if (child != IntPtr.Zero) SetFocus(child);
-        }
-        if (variant == 5 || variant == 6)
-        {
-            SendMessage(hwnd, 0x0006, new IntPtr(2), IntPtr.Zero);   // WM_ACTIVATE, WA_CLICKACTIVE
-        }
     }
 
     /// <summary>Styles and sizes of the window, for the log ("window" is the whole window, "client" the part that holds the content: they must be the same).</summary>

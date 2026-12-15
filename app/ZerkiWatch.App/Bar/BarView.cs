@@ -83,6 +83,76 @@ internal static class Ui
     }
 }
 
+/// <summary>What the indicators say (numbers and tooltips): the bar and the widget show the same things.</summary>
+internal static class Readings
+{
+    public static string ModeTip(MonitorSnapshot s, bool local)
+    {
+        return Lang.T(local ? "menu.restore" : "menu.cut")
+            + "\n" + Lang.Tf("tip.net", s.AdapterName.Length > 0 ? s.AdapterName : Lang.T("tip.net_none"))
+            + "\n" + Lang.Tf("tip.link", Fmt.Link(s.LinkMbps));
+    }
+
+    public static string RateTip(MonitorSnapshot s)
+    {
+        return Lang.Tf("tip.rate", Mbps(s.DlMbps), Mbps(s.UlMbps))
+            + "\n" + Lang.Tf("tip.total", Fmt.Bytes(s.TotalRxBytes), Fmt.Bytes(s.TotalTxBytes));
+    }
+
+    private static string Mbps(double mbps) => ZerkiWatch.Core.Formatting.Units.FormatMbps(mbps, Lang.Culture);
+
+    /// <summary>Label, load in percent (-1 = not known) and tooltip of the processor, the memory, the graphics card or the first disk.</summary>
+    public static (string Label, double Percent, string Tip) Gauge(GaugeKind kind, MonitorSnapshot s)
+    {
+        double percent = -1;
+        string label;
+        string tip;
+        switch (kind)
+        {
+            case GaugeKind.Cpu:
+                label = "CPU";
+                percent = s.CpuPercent;
+                tip = Lang.Tf("tip.cpu", Ui.Whole(percent));
+                break;
+            case GaugeKind.Ram:
+                label = "RAM";
+                percent = s.RamPercent;
+                tip = Lang.Tf("tip.ram", Fmt.Bytes(s.RamUsedBytes), Fmt.Bytes(s.RamTotalBytes), Ui.Whole(percent));
+                break;
+            case GaugeKind.Gpu:
+                label = "GPU";
+                HardwareSample hw = s.Hardware;
+                if (hw.GpuAvailable)
+                {
+                    percent = hw.GpuPercent;
+                    tip = Lang.Tf("tip.gpu", Ui.Whole(percent));
+                    if (hw.GpuName.Length > 0) tip += "\n" + hw.GpuName;
+                    if (hw.VramTotalBytes > 0) tip += "\n" + Lang.Tf("tip.vram", Fmt.Bytes(hw.VramUsedBytes), Fmt.Bytes(hw.VramTotalBytes));
+                }
+                else
+                {
+                    tip = Lang.T("tip.gpu_none");
+                }
+                break;
+            default:
+                label = "DSK";
+                if (s.Hardware.Disks.Count > 0)
+                {
+                    DiskInfo d = s.Hardware.Disks[0];
+                    label = d.Letter;
+                    percent = d.UsedPercent;
+                    tip = Lang.Tf("tip.disk", d.Letter, Fmt.Bytes(d.UsedBytes), Fmt.Bytes(d.TotalBytes), Ui.Whole(percent), d.HasActivity ? Ui.Whole(d.ActivityPercent) : "--");
+                }
+                else
+                {
+                    tip = Lang.T("tip.disk_none");
+                }
+                break;
+        }
+        return (label, percent, tip);
+    }
+}
+
 /// <summary>
 /// One indicator of the bar: a number on the first line and, in the full style, a curve or a meter on the second.
 /// It lights up under the mouse and explains itself in a tooltip.
@@ -185,9 +255,7 @@ internal sealed class ModeSegment : BarSegment
             _busy = busy;
             Pulse(busy);
         }
-        SetTip(_tip, Lang.T(local ? "menu.restore" : "menu.cut")
-            + "\n" + Lang.Tf("tip.net", s.AdapterName.Length > 0 ? s.AdapterName : Lang.T("tip.net_none"))
-            + "\n" + Lang.Tf("tip.link", Fmt.Link(s.LinkMbps)));
+        SetTip(_tip, Readings.ModeTip(s, local));
     }
 
     /// <summary>While the firewall is being changed the mode blinks softly.</summary>
@@ -288,11 +356,8 @@ internal sealed class RateSegment : BarSegment
             _unit.Text = unit;
         }
         _curve?.SetData(_down ? s.HistDl : s.HistUl, 1);
-        SetTip(_tip, Lang.Tf("tip.rate", Units0(s.DlMbps), Units0(s.UlMbps))
-            + "\n" + Lang.Tf("tip.total", Fmt.Bytes(s.TotalRxBytes), Fmt.Bytes(s.TotalTxBytes)));
+        SetTip(_tip, Readings.RateTip(s));
     }
-
-    private static string Units0(double mbps) => ZerkiWatch.Core.Formatting.Units.FormatMbps(mbps, Lang.Culture);
 }
 
 internal enum GaugeKind
@@ -366,51 +431,7 @@ internal sealed class GaugeSegment : BarSegment
 
     public override void Apply(MonitorSnapshot s, bool local, bool busy)
     {
-        double percent = -1;
-        string label;
-        string tip;
-        switch (_kind)
-        {
-            case GaugeKind.Cpu:
-                label = "CPU";
-                percent = s.CpuPercent;
-                tip = Lang.Tf("tip.cpu", Ui.Whole(percent));
-                break;
-            case GaugeKind.Ram:
-                label = "RAM";
-                percent = s.RamPercent;
-                tip = Lang.Tf("tip.ram", Fmt.Bytes(s.RamUsedBytes), Fmt.Bytes(s.RamTotalBytes), Ui.Whole(percent));
-                break;
-            case GaugeKind.Gpu:
-                label = "GPU";
-                HardwareSample hw = s.Hardware;
-                if (hw.GpuAvailable)
-                {
-                    percent = hw.GpuPercent;
-                    tip = Lang.Tf("tip.gpu", Ui.Whole(percent));
-                    if (hw.GpuName.Length > 0) tip += "\n" + hw.GpuName;
-                    if (hw.VramTotalBytes > 0) tip += "\n" + Lang.Tf("tip.vram", Fmt.Bytes(hw.VramUsedBytes), Fmt.Bytes(hw.VramTotalBytes));
-                }
-                else
-                {
-                    tip = Lang.T("tip.gpu_none");
-                }
-                break;
-            default:
-                label = "DSK";
-                if (s.Hardware.Disks.Count > 0)
-                {
-                    DiskInfo d = s.Hardware.Disks[0];
-                    label = d.Letter;
-                    percent = d.UsedPercent;
-                    tip = Lang.Tf("tip.disk", d.Letter, Fmt.Bytes(d.UsedBytes), Fmt.Bytes(d.TotalBytes), Ui.Whole(percent), d.HasActivity ? Ui.Whole(d.ActivityPercent) : "--");
-                }
-                else
-                {
-                    tip = Lang.T("tip.disk_none");
-                }
-                break;
-        }
+        (string label, double percent, string tip) = Readings.Gauge(_kind, s);
 
         if (label != _labelText)
         {

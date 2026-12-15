@@ -17,7 +17,8 @@ public enum BarItem
 
 /// <summary>
 /// What is kept about the floating bar and the desktop widget in config.txt.
-/// Same keys as the PowerShell version (X, Y, Scale, Top, Bar, Items, Widget, WX, WY) plus BarCompact (the slim style);
+/// Same keys as the PowerShell version (X, Y, Scale, Top, Bar, Items, Widget, WX, WY) plus BarCompact (the slim style),
+/// WScale and WTop (the widget now has its own size and its own "stays on top", the bar keeps Scale and Top);
 /// the other keys of the file are left alone.
 /// </summary>
 public sealed class BarSettings
@@ -46,6 +47,12 @@ public sealed class BarSettings
     public bool Compact { get; set; }
 
     public bool WidgetVisible { get; set; }
+
+    /// <summary>Size factor of the desktop widget (0.5 to 2), apart from the one of the bar.</summary>
+    public double WidgetScale { get; set; } = 1.0;
+
+    /// <summary>The widget stays above the other windows.</summary>
+    public bool WidgetTop { get; set; } = true;
 
     /// <summary>Place of the bar on the screen in pixels (null = not chosen yet).</summary>
     public int? X { get; set; }
@@ -103,6 +110,14 @@ public sealed class BarSettings
         {
             s.Scale = sv;
         }
+        string widgetScale = config.Get("WScale");
+        if (widgetScale.Length > 0
+            && double.TryParse(widgetScale, NumberStyles.Float, CultureInfo.InvariantCulture, out double wsv)
+            && wsv >= MinScale && wsv <= MaxScale)
+        {
+            s.WidgetScale = wsv;
+        }
+        s.WidgetTop = config.GetBool("WTop", true);
         s.Top = config.GetBool("Top", true);
         s.BarVisible = config.Get("Bar") != "0";
         s.Compact = config.GetBool("BarCompact", false);
@@ -141,6 +156,8 @@ public sealed class BarSettings
         config.Set("Items", string.Join(",", Items.Select(KeyOf)));
         config.SetBool("BarCompact", Compact);
         config.SetBool("Widget", WidgetVisible);
+        config.Set("WScale", WidgetScale.ToString("0.##", inv));
+        config.SetBool("WTop", WidgetTop);
         if (WidgetX is int wx && WidgetY is int wy)
         {
             config.Set("WX", wx.ToString(inv));

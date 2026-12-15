@@ -12,7 +12,7 @@ public sealed class RingGauge : Grid
 {
     private readonly double _size;
     private readonly double _thickness;
-    private readonly Ellipse _track = new();
+    private readonly Path _track = new();
     private readonly Path _arc = new();
     private readonly PathFigure _figure = new();
     private readonly ArcSegment _segment = new();
@@ -26,9 +26,13 @@ public sealed class RingGauge : Grid
         Width = size;
         Height = size;
 
+        // same center and same radius as the arc (a shape with a stroke is drawn inside its box, so an Ellipse with a margin would be too small)
         _track.Stroke = Palette.Brush("ZwTrack");
         _track.StrokeThickness = thickness;
-        _track.Margin = new Thickness(thickness / 2);
+        _track.HorizontalAlignment = HorizontalAlignment.Left;
+        _track.VerticalAlignment = VerticalAlignment.Top;
+        double radius = (size - thickness) / 2;
+        _track.Data = new EllipseGeometry { Center = new Point(size / 2, size / 2), RadiusX = radius, RadiusY = radius };
 
         _arc.StrokeThickness = thickness;
         _arc.StrokeStartLineCap = PenLineCap.Round;

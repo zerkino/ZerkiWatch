@@ -60,6 +60,12 @@ public sealed partial class MainWindow : Window
         BarReset,
         BarMini,
         BarFull,
+        WidgetShow,
+        WidgetTop,
+        WidgetSmall,
+        WidgetNormal,
+        WidgetBig,
+        WidgetReset,
         LangBase = 100,
         BarItemBase = 200,
     }
@@ -80,6 +86,7 @@ public sealed partial class MainWindow : Window
     private readonly SingleInstance? _single;
     private readonly BarSettings _barSettings;
     private readonly BarWindow _bar;
+    private readonly WidgetWindow _widget;
     private bool _fullScreen;
     private bool _demoAutostart;
     private int _seconds;
@@ -104,6 +111,8 @@ public sealed partial class MainWindow : Window
         _barSettings = BarSettings.Load(_config);
         // the demo shows the bar only when asked (--bar); the command line can also hide it (--no-bar)
         _barSettings.BarVisible = options.Bar ?? (!options.Demo && _barSettings.BarVisible);
+        // same for the desktop widget (--widget, --no-widget); it is off until the user turns it on
+        _barSettings.WidgetVisible = options.Widget ?? (!options.Demo && _barSettings.WidgetVisible);
 
         InitializeComponent();
         _queue = DispatcherQueue;
@@ -144,6 +153,7 @@ public sealed partial class MainWindow : Window
         _bar.Moved += OnBarMoved;
         _bar.ScaleChanged += OnBarScaleChanged;
         _bar.ShownChanged += UpdateSlow;
+        _widget = CreateWidget();
 
         _mode.Changed += (_, _) => _queue.TryEnqueue(OnModeChanged);
         _mode.TimedCutStarted += (_, until) => _queue.TryEnqueue(() =>
@@ -154,6 +164,7 @@ public sealed partial class MainWindow : Window
         {
             CheckAlerts(snapshot);
             UpdateBar(snapshot);
+            UpdateWidget(snapshot);
             OnSnapshot(snapshot);
         });
         Home.PowerClicked += () => _ = _mode.ToggleAsync();
@@ -186,6 +197,10 @@ public sealed partial class MainWindow : Window
         SettingsView.BarScaleChosen += SetBarScale;
         SettingsView.BarItemsChanged += SetBarItems;
         SettingsView.BarResetRequested += ResetBar;
+        SettingsView.WidgetShownChanged += SetWidgetShown;
+        SettingsView.WidgetTopChanged += SetWidgetTop;
+        SettingsView.WidgetScaleChosen += SetWidgetScale;
+        SettingsView.WidgetResetRequested += ResetWidget;
         ShowTab(options.Tab switch
         {
             "perf" or "performance" => Tab.Perf,
@@ -193,6 +208,7 @@ public sealed partial class MainWindow : Window
             _ => Tab.Home,
         });
         RefreshSettings();
+        if (options.Scroll > 0) SettingsView.ScrollTo(options.Scroll);
 
         _clock = _queue.CreateTimer();
         _clock.Interval = TimeSpan.FromSeconds(1);
@@ -230,6 +246,7 @@ public sealed partial class MainWindow : Window
         {
             _clock.Stop();
             _bar.Shutdown();
+            _widget.Shutdown();
             try { _tray.Dispose(); } catch (Exception ex) { AppLog.Error("stop tray", ex); }
             try { _monitor.Dispose(); } catch (Exception ex) { AppLog.Error("stop monitor", ex); }
             try { _single?.Dispose(); } catch (Exception ex) { AppLog.Error("stop single instance", ex); }
@@ -241,6 +258,8 @@ public sealed partial class MainWindow : Window
 
         _bar.PlaceAt(_barSettings.X, _barSettings.Y);
         _bar.SetWanted(_barSettings.BarVisible);
+        _widget.PlaceAt(_barSettings.WidgetX, _barSettings.WidgetY);
+        _widget.SetWanted(_barSettings.WidgetVisible);
         _mode.LoadCached();
         OnModeChanged();
         _monitor.Start();
@@ -306,6 +325,7 @@ public sealed partial class MainWindow : Window
         TitleDot.Fill = Palette.Brush(local ? "ZwRed" : "ZwGreen");
         _tray.SetState(local, "ZerkiWatch - " + Lang.T(local ? "short.local" : "short.on"));
         UpdateBar(_monitor.Latest);
+        UpdateWidget(_monitor.Latest);
     }
 
     private void OnSnapshot(MonitorSnapshot s)
@@ -313,7 +333,7 @@ public sealed partial class MainWindow : Window
         if (!AppWindow.IsVisible) return;   // hidden near the clock: the screens are brought up to date when the window comes back
         Home.ShowMonitor(s);
         Perf.ShowMonitor(s);
-        SettingsView.ShowBarPreview(s, _mode.Mode == NetMode.Local, _mode.Busy);
+        SettingsView.ShowPreviews(s, _mode.Mode == NetMode.Local, _mode.Busy);
         SettingsView.ShowDrives(s.Hardware.AllDrives, _monitor.WantedDisks ?? s.Hardware.Disks.Select(d => d.Letter).ToList());
         Footer.Text = Lang.Tf("tip.net", s.AdapterName.Length > 0 ? s.AdapterName : Lang.T("tip.net_none"))
             + "   ·   " + Lang.Tf("tip.link", Fmt.Link(s.LinkMbps))
@@ -371,6 +391,7 @@ public sealed partial class MainWindow : Window
         Perf.ApplyTexts();
         RefreshSettings();
         ApplyBarLayout();   // the labels of the bar are measured when it is built
+        _widget.ApplyTexts();   // and the ones of the widget
         OnModeChanged();
         OnSnapshot(_monitor.Latest);
     }
@@ -401,6 +422,7 @@ public sealed partial class MainWindow : Window
             new() { Text = Lang.T("menu.cut_timed"), Children = timed },
             TrayMenuItem.Line(),
             new() { Text = Lang.T("menu.bar"), Children = BuildBarItems() },
+            new() { Text = Lang.T("menu.widget_menu"), Children = BuildWidgetItems() },
             new() { Text = Lang.T("menu.language"), Children = languages },
             new() { Id = (int)Cmd.Settings, Text = Lang.T("menu.settings") },
             new() { Id = (int)Cmd.Autostart, Text = Lang.T("menu.auto"), Checked = AutostartOn() },
@@ -474,22 +496,25 @@ public sealed partial class MainWindow : Window
             TrayMenuItem.Line(),
         };
         menu.AddRange(BuildBarItems());
+        menu.Add(new TrayMenuItem { Text = Lang.T("menu.widget_menu"), Children = BuildWidgetItems() });
         menu.Add(TrayMenuItem.Line());
         menu.Add(new TrayMenuItem { Id = (int)Cmd.Settings, Text = Lang.T("menu.settings") });
         menu.Add(new TrayMenuItem { Id = (int)Cmd.Quit, Text = Lang.T("menu.quit") });
         return menu;
     }
 
-    private void OnBarMenu(int x, int y)
+    private void OnBarMenu(int x, int y) => ShowFloatingMenu(BuildBarMenu, x, y, "bar menu");
+
+    /// <summary>The menu of a right click on the bar or on the widget, where the mouse is: upwards when that window is in the lower half of its screen.</summary>
+    private void ShowFloatingMenu(Func<List<TrayMenuItem>> build, int x, int y, string what)
     {
         try
         {
-            // a bar in the lower half of its screen opens the menu upwards
             DisplayArea area = DisplayArea.GetFromPoint(new PointInt32(x, y), DisplayAreaFallback.Nearest);
             bool above = y > area.OuterBounds.Y + area.OuterBounds.Height / 2;
-            _tray.ShowMenuAt(BuildBarMenu(), x, y, above);
+            _tray.ShowMenuAt(build(), x, y, above);
         }
-        catch (Exception ex) { AppLog.Error("bar menu", ex); }
+        catch (Exception ex) { AppLog.Error(what, ex); }
     }
 
     private void OnTrayCommand(int id)
@@ -533,6 +558,12 @@ public sealed partial class MainWindow : Window
             case Cmd.BarReset: ResetBar(); break;
             case Cmd.BarMini: SetBarItems(BarSettings.MiniItems); break;
             case Cmd.BarFull: SetBarItems(BarSettings.AllItems); break;
+            case Cmd.WidgetShow: SetWidgetShown(!_barSettings.WidgetVisible); break;
+            case Cmd.WidgetTop: SetWidgetTop(!_barSettings.WidgetTop); break;
+            case Cmd.WidgetSmall: SetWidgetScale(SmallScale); break;
+            case Cmd.WidgetNormal: SetWidgetScale(NormalScale); break;
+            case Cmd.WidgetBig: SetWidgetScale(BigScale); break;
+            case Cmd.WidgetReset: ResetWidget(); break;
         }
     }
 
@@ -544,7 +575,7 @@ public sealed partial class MainWindow : Window
     /// <summary>The measures are slow only while nothing is drawn: no window, no bar.</summary>
     private void UpdateSlow()
     {
-        _monitor.Slow = !AppWindow.IsVisible && !_bar.IsShown;
+        _monitor.Slow = !AppWindow.IsVisible && !_bar.IsShown && !_widget.IsShown;
     }
 
     /// <summary>Once a second: the bar stays in front, and steps aside while a game or a film uses the whole screen.</summary>
@@ -553,12 +584,14 @@ public sealed partial class MainWindow : Window
         try
         {
             _bar.Keep();
+            _widget.Keep();
             if (_options.Demo) return;   // the screenshots must always show the bar
             bool full = Native.FullScreenAppRunning();
             if (full == _fullScreen) return;
             _fullScreen = full;
             AppLog.Info("full screen application: " + (full ? "the bar steps aside" : "the bar comes back"));
             _bar.SetSuppressed(full);
+            _widget.SetSuppressed(full);
         }
         catch (Exception ex) { AppLog.Error("keep bar", ex); }
     }
@@ -661,6 +694,7 @@ public sealed partial class MainWindow : Window
     {
         SettingsView.Load(_config.Get("Lang"), AutostartOn(), _alerts.SpeedLimitMbps, _alerts.CutMinutes);
         SettingsView.LoadBar(_barSettings);
+        SettingsView.LoadWidget(_barSettings);
     }
 
     /// <summary>Turns the start with Windows on or off (the demo only pretends).</summary>

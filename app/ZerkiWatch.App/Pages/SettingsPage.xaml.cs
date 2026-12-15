@@ -27,9 +27,12 @@ public sealed partial class SettingsPage : UserControl
     private BarSettings? _bar;
     private BarView? _preview;
     private string _barSig = "";
+    private WidgetView? _widgetPreview;
+    private string _widgetSig = "";
     private MonitorSnapshot? _lastSnapshot;
     private bool _previewLocal;
     private bool _previewBusy;
+    private double _pendingScroll;
 
     /// <summary>The chosen language code, "" for automatic.</summary>
     public event Action<string>? LanguageChosen;
@@ -58,6 +61,15 @@ public sealed partial class SettingsPage : UserControl
     public event Action<IReadOnlyList<BarItem>>? BarItemsChanged;
 
     public event Action? BarResetRequested;
+
+    public event Action<bool>? WidgetShownChanged;
+
+    public event Action<bool>? WidgetTopChanged;
+
+    /// <summary>One of the three sizes of the widget was chosen (0.85, 1 or 1.25).</summary>
+    public event Action<double>? WidgetScaleChosen;
+
+    public event Action? WidgetResetRequested;
 
     public SettingsPage()
     {
@@ -93,6 +105,22 @@ public sealed partial class SettingsPage : UserControl
             DispatcherQueue.TryEnqueue(() => BarScaleChosen?.Invoke(scale));   // the box is rebuilt by the answer: after the click is over
         };
         BarResetButton.Click += (_, _) => BarResetRequested?.Invoke();
+        WidgetShowSwitch.Toggled += (_, _) =>
+        {
+            if (!_loading) WidgetShownChanged?.Invoke(WidgetShowSwitch.IsOn);
+        };
+        WidgetTopSwitch.Toggled += (_, _) =>
+        {
+            if (!_loading) WidgetTopChanged?.Invoke(WidgetTopSwitch.IsOn);
+        };
+        WidgetSizeBox.SelectionChanged += (_, _) =>
+        {
+            int at = WidgetSizeBox.SelectedIndex;
+            if (_loading || at < 0 || at >= SizePresets.Length) return;
+            double scale = SizePresets[at];
+            DispatcherQueue.TryEnqueue(() => WidgetScaleChosen?.Invoke(scale));   // the box is rebuilt by the answer: after the click is over
+        };
+        WidgetResetButton.Click += (_, _) => WidgetResetRequested?.Invoke();
         int column = 0;
         foreach (BarItem item in BarSettings.AllItems)
         {
@@ -159,6 +187,22 @@ public sealed partial class SettingsPage : UserControl
         finally { _loading = false; }
     }
 
+    /// <summary>Scrolls the page down (for the screenshots of the lower cards): done as soon as the page has been laid out.</summary>
+    public void ScrollTo(double offset)
+    {
+        _pendingScroll = offset;
+        Scroller.LayoutUpdated -= OnScrollLayout;
+        Scroller.LayoutUpdated += OnScrollLayout;
+    }
+
+    private void OnScrollLayout(object? sender, object e)
+    {
+        if (_pendingScroll <= 0 || Scroller.ScrollableHeight <= 0) return;   // not laid out yet
+        Scroller.ChangeView(null, Math.Min(_pendingScroll, Scroller.ScrollableHeight), null, true);
+        _pendingScroll = 0;
+        Scroller.LayoutUpdated -= OnScrollLayout;
+    }
+
     /// <summary>Start with Windows as it really is now (a change made from the menu near the clock, or one that failed).</summary>
     public void ShowAutostart(bool on)
     {
@@ -188,11 +232,19 @@ public sealed partial class SettingsPage : UserControl
             BarResetButton.Content = Lang.T("menu.reset");
             BarItemsLabel.Text = Lang.T("menu.items");
             BarHint.Text = Lang.T("set.bar_hint");
+            WidgetTitle.Text = Lang.T("menu.widget_menu");
+            WidgetShowLabel.Text = Lang.T("menu.widget_show");
+            WidgetTopLabel.Text = Lang.T("menu.widget_top");
+            WidgetSizeLabel.Text = Lang.T("menu.widget_size");
+            WidgetResetButton.Content = Lang.T("menu.widget_reset");
+            WidgetHint.Text = Lang.T("set.widget_hint");
             foreach (KeyValuePair<BarItem, CheckBox> pair in _barBoxes) pair.Value.Content = Lang.T("items." + BarSettings.KeyOf(pair.Key));
             if (_bar != null)
             {
-                FillSizes(_bar.Scale);
+                FillSizes(BarSizeBox, _bar.Scale);
+                FillSizes(WidgetSizeBox, _bar.WidgetScale);
                 RebuildPreview();
+                RebuildWidgetPreview();
             }
 
             LangBox.Items.Clear();
@@ -220,23 +272,40 @@ public sealed partial class SettingsPage : UserControl
             BarCompactSwitch.IsOn = settings.Compact;
             BarTopSwitch.IsOn = settings.Top;
             foreach (KeyValuePair<BarItem, CheckBox> pair in _barBoxes) pair.Value.IsChecked = settings.Has(pair.Key);
-            FillSizes(settings.Scale);
+            FillSizes(BarSizeBox, settings.Scale);
             RebuildPreview();
         }
         finally { _loading = before; }
     }
 
-    /// <summary>The numbers of the moment for the preview of the bar.</summary>
-    public void ShowBarPreview(MonitorSnapshot snapshot, bool local, bool busy)
+    /// <summary>Puts the current choices of the desktop widget into the controls (without raising any event).</summary>
+    public void LoadWidget(BarSettings settings)
+    {
+        _bar = settings;
+        bool before = _loading;
+        _loading = true;
+        try
+        {
+            WidgetShowSwitch.IsOn = settings.WidgetVisible;
+            WidgetTopSwitch.IsOn = settings.WidgetTop;
+            FillSizes(WidgetSizeBox, settings.WidgetScale);
+            RebuildWidgetPreview();
+        }
+        finally { _loading = before; }
+    }
+
+    /// <summary>The numbers of the moment for the previews of the bar and of the widget.</summary>
+    public void ShowPreviews(MonitorSnapshot snapshot, bool local, bool busy)
     {
         _lastSnapshot = snapshot;
         _previewLocal = local;
         _previewBusy = busy;
         _preview?.Update(snapshot, local, busy);
+        _widgetPreview?.Update(snapshot, local, busy);
     }
 
     /// <summary>Small, normal and big, plus the exact percentage when the size was changed with Ctrl + wheel.</summary>
-    private void FillSizes(double scale)
+    private static void FillSizes(ComboBox box, double scale)
     {
         var wanted = new List<string>();
         for (int i = 0; i < SizePresets.Length; i++)
@@ -250,14 +319,14 @@ public sealed partial class SettingsPage : UserControl
             wanted.Add(Math.Round(scale * 100).ToString(Lang.Culture) + " %");
             at = SizePresets.Length;
         }
-        bool same = BarSizeBox.Items.Count == wanted.Count;
-        for (int i = 0; same && i < wanted.Count; i++) same = Equals(BarSizeBox.Items[i], wanted[i]);
+        bool same = box.Items.Count == wanted.Count;
+        for (int i = 0; same && i < wanted.Count; i++) same = Equals(box.Items[i], wanted[i]);
         if (!same)
         {
-            BarSizeBox.Items.Clear();
-            foreach (string text in wanted) BarSizeBox.Items.Add(text);
+            box.Items.Clear();
+            foreach (string text in wanted) box.Items.Add(text);
         }
-        if (BarSizeBox.SelectedIndex != at) BarSizeBox.SelectedIndex = at;
+        if (box.SelectedIndex != at) box.SelectedIndex = at;
     }
 
     /// <summary>The same bar as on the screen, drawn here: it follows the choice of indicators and of style at once.</summary>
@@ -271,6 +340,18 @@ public sealed partial class SettingsPage : UserControl
         view.Configure(_bar.Items, _bar.Compact);
         _preview = view;
         BarPreviewBox.Child = view;
+        if (_lastSnapshot != null) view.Update(_lastSnapshot, _previewLocal, _previewBusy);
+    }
+
+    /// <summary>The same widget as on the screen, drawn here (built again when the language changes: the labels are measured when it is built).</summary>
+    private void RebuildWidgetPreview()
+    {
+        if (_bar == null) return;
+        if (_widgetPreview != null && _widgetSig == Lang.Code) return;
+        _widgetSig = Lang.Code;
+        var view = new WidgetView { IsHitTestVisible = false };
+        _widgetPreview = view;
+        WidgetPreviewBox.Child = view;
         if (_lastSnapshot != null) view.Update(_lastSnapshot, _previewLocal, _previewBusy);
     }
 

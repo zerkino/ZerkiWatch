@@ -46,7 +46,7 @@ internal sealed class BarWindow : FloatingWindow
         if (IsShown) _view.Update(snapshot, local, busy);
     }
 
-    protected override bool InToggleZone(double x) => _view.ToggleWidth > 0 && x < _view.ToggleWidth * Scale;
+    protected override bool InToggleZone(double x, double y) => _view.ToggleWidth > 0 && x < _view.ToggleWidth * Scale;
 
     protected override PxPoint DefaultPlace(int width, int height, PxRect screen, PxRect work, double dpi)
     {

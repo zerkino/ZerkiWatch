@@ -24,7 +24,8 @@ on:
       - 'tools/smoke-instance.ps1'
       - 'tools/zw-common.ps1'
       - 'tools/smoke-bar.ps1'
-      - 'tools/smoke-hover.ps1'
+      - 'tools/smoke-widget.ps1'
+      - 'tools/zw-input.ps1'
       - '.github/workflows/build-app.yml'
 permissions:
   contents: write
@@ -71,6 +72,7 @@ jobs:
         run: |
           $fail = 0
           $bar = 'ZerkiWatch - bar'
+          $widget = 'ZerkiWatch - widget'
           $shots = @(
             @{ Name = 'demo-home'; Args = '--demo --lang fr' },
             @{ Name = 'demo-cut'; Args = '--demo-cut --lang fr' },
@@ -83,7 +85,11 @@ jobs:
             @{ Name = 'demo-bar-cut'; Args = '--demo-cut --bar --tray --lang fr'; Title = $bar; Zoom = 2; Margin = 8; Wait = 8 },
             @{ Name = 'demo-bar-slim'; Args = '--demo --bar --tray --lang en'; Title = $bar; Zoom = 2; Margin = 8; Wait = 8; Config = 'BarCompact=1' },
             @{ Name = 'demo-bar-mini'; Args = '--demo --bar --tray --lang de'; Title = $bar; Zoom = 2; Margin = 8; Wait = 8; Config = 'Items=mode,dl,ul;Scale=1.5' },
-            @{ Name = 'demo-screen'; Args = '--demo --bar --tray --lang fr'; Title = '*'; Wait = 8 }
+            @{ Name = 'demo-widget'; Args = '--demo --widget --tray --lang fr'; Title = $widget; Zoom = 2; Margin = 8; Wait = 8 },
+            @{ Name = 'demo-widget-cut'; Args = '--demo-cut --widget --tray --lang fr'; Title = $widget; Zoom = 2; Margin = 8; Wait = 8 },
+            @{ Name = 'demo-widget-big'; Args = '--demo --widget --tray --lang en'; Title = $widget; Zoom = 1; Margin = 8; Wait = 8; Config = 'WScale=1.5' },
+            @{ Name = 'demo-settings-widget'; Args = '--demo --tab settings --scroll 400 --lang fr'; Wait = 10 },
+            @{ Name = 'demo-screen'; Args = '--demo --bar --widget --tray --lang fr'; Title = '*'; Wait = 8 }
           )
           foreach ($c in $shots) {
             $wait = 10; if ($c.Wait) { $wait = $c.Wait }
@@ -101,11 +107,11 @@ jobs:
         continue-on-error: true
         shell: powershell
         run: powershell -ExecutionPolicy Bypass -File tools\smoke-bar.ps1 -Exe "$PWD\publish\ZerkiWatch.exe"
-      - name: Experiment - which way wakes up the hover of the bar before the first click
+      - name: Desktop widget used like a person would (click on the dial, hover, right-click menu, drag, Ctrl + wheel, double click)
         if: ${{ !cancelled() }}
         continue-on-error: true
         shell: powershell
-        run: powershell -ExecutionPolicy Bypass -File tools\smoke-hover.ps1 -Exe "$PWD\publish\ZerkiWatch.exe"
+        run: powershell -ExecutionPolicy Bypass -File tools\smoke-widget.ps1 -Exe "$PWD\publish\ZerkiWatch.exe"
       - name: Zip + SHA256
         shell: powershell
         run: |

@@ -336,3 +336,84 @@ public class BarFormatTests
         Assert.Equal(expected, BarFormat.Fraction(percent), 6);
     }
 }
+
+public class DialTests
+{
+    [Theory]
+    [InlineData(0, 0, 0, 10)]
+    [InlineData(8, 0, 0, 10)]          // 8 + a quarter = 10
+    [InlineData(9, 0, 0, 20)]
+    [InlineData(40, 0, 0, 50)]
+    [InlineData(94, 0, 0, 200)]
+    [InlineData(94, 0, 100, 100)]      // a 100 Mbps cable fills the ring at 100
+    [InlineData(150, 0, 100, 150)]     // never below the peak, whatever the link says
+    [InlineData(30, 0, 1000, 50)]
+    [InlineData(800, 0, 0, 1000)]
+    [InlineData(20000, 0, 0, 25000)]   // above the list: full at the peak plus a quarter
+    [InlineData(5, 70, 0, 100)]        // the speed of the moment counts too
+    public void TheRingIsFullAtARoundSpeedThatFollowsThePeak(double peak, double current, double link, double expected)
+    {
+        Assert.Equal(expected, BarFormat.DialMax(new[] { 1.0, peak, 2.0 }, current, link));
+    }
+
+    [Fact]
+    public void WithoutHistoryTheRingStartsAtTen()
+    {
+        Assert.Equal(10, BarFormat.DialMax(Array.Empty<double>(), 0, 0));
+        Assert.Equal(10, BarFormat.DialMax(new[] { double.NaN, -5, double.PositiveInfinity }, double.NaN, 0));
+    }
+
+    [Theory]
+    [InlineData(50, 100, 0.5)]
+    [InlineData(150, 100, 1.0)]
+    [InlineData(-5, 100, 0.0)]
+    [InlineData(double.NaN, 100, 0.0)]
+    [InlineData(10, 0, 0.0)]
+    public void TheArcStaysBetweenZeroAndOne(double mbps, double max, double expected)
+    {
+        Assert.Equal(expected, BarFormat.DialFraction(mbps, max), 6);
+    }
+}
+
+public class WidgetSettingsTests
+{
+    [Fact]
+    public void TheWidgetHasItsOwnSizeAndItsOwnTop()
+    {
+        var c = new ConfigFile("x");
+        c.Parse("Scale=1.5\nTop=0\nWScale=0.85\nWTop=1\n");
+        BarSettings s = BarSettings.Load(c);
+        Assert.Equal(1.5, s.Scale);
+        Assert.False(s.Top);
+        Assert.Equal(0.85, s.WidgetScale);
+        Assert.True(s.WidgetTop);
+
+        BarSettings empty = BarSettings.Load(new ConfigFile("x"));
+        Assert.Equal(1.0, empty.WidgetScale);
+        Assert.True(empty.WidgetTop);
+    }
+
+    [Theory]
+    [InlineData("WScale=9")]
+    [InlineData("WScale=0.1")]
+    [InlineData("WScale=abc")]
+    public void ASizeOutOfRangeKeepsTheDefault(string line)
+    {
+        var c = new ConfigFile("x");
+        c.Parse(line + "\n");
+        Assert.Equal(1.0, BarSettings.Load(c).WidgetScale);
+    }
+
+    [Fact]
+    public void SizeAndTopOfTheWidgetRoundTrip()
+    {
+        var c = new ConfigFile("x");
+        new BarSettings { WidgetScale = 1.25, WidgetTop = false }.Save(c);
+        Assert.Equal("1.25", c.Get("WScale"));
+        Assert.Equal("0", c.Get("WTop"));
+        BarSettings back = BarSettings.Load(c);
+        Assert.Equal(1.25, back.WidgetScale);
+        Assert.False(back.WidgetTop);
+    }
+}
+
