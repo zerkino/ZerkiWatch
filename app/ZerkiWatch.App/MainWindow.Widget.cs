@@ -4,7 +4,7 @@ using Windows.Graphics;
 using ZerkiWatch.Bar;
 using ZerkiWatch.Core.Bar;
 using ZerkiWatch.Core.Localization;
-using ZerkiWatch.Core.Modes;
+using ZerkiWatch.Core.Firewall;
 using ZerkiWatch.Core.Monitoring;
 using ZerkiWatch.Tray;
 
