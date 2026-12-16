@@ -38,19 +38,19 @@ public static class BarFormat
         return Math.Min(1.0, percent / 100.0);
     }
 
-    private static readonly double[] DialSteps = { 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000 };
+    private static readonly double[] DialSteps = { 10, 20, 30, 50, 75, 100, 150, 200, 300, 500, 750, 1000, 1500, 2000, 3000, 5000, 7500, 10000 };
 
     /// <summary>
-    /// Speed (in Mbps) at which the ring of the widget is full. It follows what the connection really does (the recent peak plus a quarter),
-    /// rounded up to 10, 20, 50, 100, 200, 500, 1000... so that the ring does not jump at every change, and never above the speed of the link
+    /// Speed (in Mbps) at which the ring of the widget is full. It follows what the connection really does (the recent peak plus 5 %),
+    /// rounded up to 10, 20, 30, 50, 75, 100, 150, 200... so that the ring does not jump at every change, and never above the speed of the link
     /// (a 100 Mbps cable fills the ring at 100) nor below the peak. At least 10.
     /// </summary>
     public static double DialMax(IEnumerable<double> recent, double current, double linkMbps)
     {
         double peak = Clean(current);
         foreach (double v in recent) peak = Math.Max(peak, Clean(v));
-        double wanted = peak * 1.25;
-        double max = wanted;   // beyond the last step of the list: full at the peak (plus a quarter) itself
+        double wanted = peak + peak / 20.0;
+        double max = wanted;   // beyond the last step of the list: full at the peak (plus 5 %) itself
         foreach (double step in DialSteps)
         {
             if (step >= wanted)

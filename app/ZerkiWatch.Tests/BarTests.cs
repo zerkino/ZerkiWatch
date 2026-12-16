@@ -341,16 +341,17 @@ public class DialTests
 {
     [Theory]
     [InlineData(0, 0, 0, 10)]
-    [InlineData(8, 0, 0, 10)]          // 8 + a quarter = 10
-    [InlineData(9, 0, 0, 20)]
+    [InlineData(9.5, 0, 0, 10)]        // 9.5 + 5 % = 9.975
+    [InlineData(10, 0, 0, 20)]         // 10 + 5 % = 10.5
     [InlineData(40, 0, 0, 50)]
-    [InlineData(94, 0, 0, 200)]
+    [InlineData(94, 0, 0, 100)]        // 98.7: a download at its best nearly fills the ring
+    [InlineData(96, 0, 0, 150)]        // 100.8
     [InlineData(94, 0, 100, 100)]      // a 100 Mbps cable fills the ring at 100
     [InlineData(150, 0, 100, 150)]     // never below the peak, whatever the link says
-    [InlineData(30, 0, 1000, 50)]
-    [InlineData(800, 0, 0, 1000)]
-    [InlineData(20000, 0, 0, 25000)]   // above the list: full at the peak plus a quarter
-    [InlineData(5, 70, 0, 100)]        // the speed of the moment counts too
+    [InlineData(30, 0, 1000, 50)]      // 31.5
+    [InlineData(800, 0, 0, 1000)]      // 840
+    [InlineData(20000, 0, 0, 21000)]   // above the list: full at the peak plus 5 %
+    [InlineData(5, 70, 0, 75)]         // the speed of the moment counts too: 73.5
     public void TheRingIsFullAtARoundSpeedThatFollowsThePeak(double peak, double current, double link, double expected)
     {
         Assert.Equal(expected, BarFormat.DialMax(new[] { 1.0, peak, 2.0 }, current, link));

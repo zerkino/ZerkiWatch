@@ -4,6 +4,7 @@ using System.Diagnostics;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Shapes;
@@ -32,6 +33,9 @@ internal sealed class DialView : Grid
     private readonly SolidColorBrush _ink = new(Colors.Gray);
     private readonly StackPanel _center;
     private readonly TextBlock _value;
+    private readonly Run _whole = new();
+    private readonly Run _separator = new() { FontSize = 14 };
+    private readonly Run _fraction = new();
     private readonly TextBlock _unit;
     private readonly TextBlock _mode;
     private readonly ToolTip _tip = new();
@@ -76,6 +80,9 @@ internal sealed class DialView : Grid
         _value = Ui.Text(26, "ZwText", Ui.Mono, Microsoft.UI.Text.FontWeights.SemiBold);
         _value.HorizontalAlignment = HorizontalAlignment.Center;
         _value.TextAlignment = TextAlignment.Center;
+        _value.Inlines.Add(_whole);
+        _value.Inlines.Add(_separator);
+        _value.Inlines.Add(_fraction);
         _unit = Ui.Text(10, "ZwMuted", Ui.Sans, Microsoft.UI.Text.FontWeights.SemiBold, 40);
         _unit.HorizontalAlignment = HorizontalAlignment.Center;
         _unit.TextAlignment = TextAlignment.Center;
@@ -99,6 +106,7 @@ internal sealed class DialView : Grid
         Children.Add(_arc);
         Children.Add(_center);
         ToolTipService.SetToolTip(this, _tip);
+        PointerPressed += (_, _) => _tip.IsOpen = false;   // a click (or the menu that follows a right click) is not a moment for a tooltip
         ProtectedCursor = Microsoft.UI.Input.InputSystemCursor.Create(Microsoft.UI.Input.InputSystemCursorShape.Hand);
         Draw(0);
     }
@@ -117,7 +125,7 @@ internal sealed class DialView : Grid
         if (value != _valueText)
         {
             _valueText = value;
-            _value.Text = value;
+            SetNumber(value);
         }
         if (unit != _unitText)
         {
@@ -144,6 +152,30 @@ internal sealed class DialView : Grid
         }
         string tip = Readings.ModeTip(s, local) + "\n" + Lang.Tf("tip.dial", ZerkiWatch.Core.Formatting.Units.FormatMbps(max, Lang.Culture) + " Mbps");
         if (!Equals(_tip.Content, tip)) _tip.Content = tip;
+    }
+
+    /// <summary>"56,5" as 56 + a small comma + 5: in a monospace font a comma has the room of a digit, which looks like a hole.</summary>
+    private void SetNumber(string text)
+    {
+        int cut = -1;
+        for (int i = 0; i < text.Length; i++)
+        {
+            if (!char.IsDigit(text[i]))
+            {
+                cut = i;
+                break;
+            }
+        }
+        if (cut < 0)
+        {
+            _whole.Text = text;
+            _separator.Text = "";
+            _fraction.Text = "";
+            return;
+        }
+        _whole.Text = text.Substring(0, cut);
+        _separator.Text = text.Substring(cut, 1);
+        _fraction.Text = text.Substring(cut + 1);
     }
 
     private void Draw(double fraction)
@@ -237,6 +269,48 @@ internal sealed class DialView : Grid
     }
 }
 
+/// <summary>A number followed by its unit in one line of text: the unit is smaller and softer, on the same baseline.</summary>
+internal sealed class NumberLine
+{
+    private readonly Run _number = new();
+    private readonly Run _unit = new();
+    private readonly string _gap;
+    private string _numberText = "";
+    private string _unitText = "";
+
+    /// <param name="numberBrush">Key of the color of the number (App.xaml).</param>
+    /// <param name="gap">What separates the number from its unit (a thin space, or nothing for a percent).</param>
+    public NumberLine(double size, string numberBrush, double unitSize, string gap)
+    {
+        _gap = gap;
+        Block = Ui.Text(size, numberBrush, Ui.Mono, Microsoft.UI.Text.FontWeights.SemiBold);
+        _unit.FontFamily = Ui.Sans;
+        _unit.FontSize = unitSize;
+        _unit.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+        _unit.CharacterSpacing = 40;
+        _unit.Foreground = Palette.Brush("ZwMuted");
+        _number.Text = "0";   // a line of text that is still empty may have no height: the window is measured before the first numbers arrive
+        Block.Inlines.Add(_number);
+        Block.Inlines.Add(_unit);
+    }
+
+    public TextBlock Block { get; }
+
+    public void Set(string number, string unit)
+    {
+        if (number != _numberText)
+        {
+            _numberText = number;
+            _number.Text = number;
+        }
+        if (unit != _unitText)
+        {
+            _unitText = unit;
+            _unit.Text = unit.Length == 0 ? "" : _gap + unit;
+        }
+    }
+}
+
 /// <summary>One of the four boxes under the dial: a label, a number and, below, a curve or a meter. It lights up under the mouse and explains itself in a tooltip.</summary>
 internal abstract class CellView : Grid
 {
@@ -246,7 +320,7 @@ internal abstract class CellView : Grid
     protected CellView()
     {
         Background = Palette.Brush("ZwCell");
-        CornerRadius = new CornerRadius(10);
+        CornerRadius = new CornerRadius(12);
         Padding = new Thickness(10, 8, 10, 8);
         RowSpacing = 3;
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -255,6 +329,7 @@ internal abstract class CellView : Grid
         PointerEntered += (_, _) => Background = Palette.Brush("ZwCellHover");
         PointerExited += (_, _) => Background = Palette.Brush("ZwCell");
         ToolTipService.SetToolTip(this, _tip);
+        PointerPressed += (_, _) => _tip.IsOpen = false;   // a click (or the menu that follows a right click) is not a moment for a tooltip
     }
 
     public abstract void Apply(MonitorSnapshot s);
@@ -269,11 +344,8 @@ internal abstract class CellView : Grid
 internal sealed class RateCell : CellView
 {
     private readonly bool _down;
-    private readonly TextBlock _value;
-    private readonly TextBlock _unit;
+    private readonly NumberLine _line;
     private readonly Sparkline _curve;
-    private string _valueText = "";
-    private string _unitText = "";
 
     public RateCell(bool down)
     {
@@ -282,43 +354,26 @@ internal sealed class RateCell : CellView
         var label = Ui.Text(9.5, accent, Ui.Sans, Microsoft.UI.Text.FontWeights.SemiBold, 60);
         label.Text = (down ? "↓ " : "↑ ") + Lang.T(down ? "widget.recv" : "widget.send").ToUpper(Lang.Culture);
         label.TextTrimming = TextTrimming.CharacterEllipsis;
+        label.HorizontalAlignment = HorizontalAlignment.Left;
 
-        _value = Ui.Text(15, accent, Ui.Mono, Microsoft.UI.Text.FontWeights.SemiBold);
-        _value.Width = Ui.WidthOf(_value, "88.8") + 2;
-        _value.TextAlignment = TextAlignment.Right;
-        _unit = Ui.Text(9.5, "ZwMuted", Ui.Sans, Microsoft.UI.Text.FontWeights.SemiBold, 40);
-        _unit.Width = Math.Max(Ui.WidthOf(_unit, "Mbps"), Math.Max(Ui.WidthOf(_unit, "kbps"), Ui.WidthOf(_unit, "Gbps"))) + 1;
-        _unit.VerticalAlignment = VerticalAlignment.Bottom;
-        _unit.Margin = new Thickness(0, 0, 0, 2);
-
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, HorizontalAlignment = HorizontalAlignment.Left };
-        row.Children.Add(_value);
-        row.Children.Add(_unit);
+        _line = new NumberLine(15, accent, 9.5, "\u2002");
+        _line.Block.HorizontalAlignment = HorizontalAlignment.Left;
 
         _curve = new Sparkline { Height = StripHeight, Capacity = 40, Thickness = 1.5 };
         _curve.SetColor(Palette.Col(accent));
 
         SetRow(label, 0);
-        SetRow(row, 1);
+        SetRow(_line.Block, 1);
         SetRow(_curve, 2);
         Children.Add(label);
-        Children.Add(row);
+        Children.Add(_line.Block);
         Children.Add(_curve);
     }
 
     public override void Apply(MonitorSnapshot s)
     {
         (string value, string unit) = BarFormat.Rate(_down ? s.DlMbps : s.UlMbps, Lang.Culture);
-        if (value != _valueText)
-        {
-            _valueText = value;
-            _value.Text = value;
-        }
-        if (unit != _unitText)
-        {
-            _unitText = unit;
-            _unit.Text = unit;
-        }
+        _line.Set(value, unit);
         _curve.SetData(_down ? s.HistDl : s.HistUl, 1);
         SetTip(Readings.RateTip(s));
     }
@@ -329,12 +384,10 @@ internal sealed class GaugeCell : CellView
 {
     private readonly GaugeKind _kind;
     private readonly TextBlock _label;
-    private readonly TextBlock _value;
-    private readonly TextBlock _unit;
+    private readonly NumberLine _line;
     private readonly Border _fill;
     private readonly ScaleTransform _grow = new() { ScaleX = 0 };
     private string _labelText = "";
-    private string _valueText = "";
     private double _shown;
     private bool _first = true;
 
@@ -342,17 +395,10 @@ internal sealed class GaugeCell : CellView
     {
         _kind = kind;
         _label = Ui.Text(9.5, "ZwMuted", Ui.Sans, Microsoft.UI.Text.FontWeights.SemiBold, 60);
-        _value = Ui.Text(15, "ZwText", Ui.Mono, Microsoft.UI.Text.FontWeights.SemiBold);
-        _value.Width = Ui.WidthOf(_value, "888") + 1;
-        _value.TextAlignment = TextAlignment.Right;
-        _unit = Ui.Text(9.5, "ZwMuted", Ui.Sans, Microsoft.UI.Text.FontWeights.SemiBold);
-        _unit.Text = "%";
-        _unit.VerticalAlignment = VerticalAlignment.Bottom;
-        _unit.Margin = new Thickness(0, 0, 0, 2);
-
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3, HorizontalAlignment = HorizontalAlignment.Left };
-        row.Children.Add(_value);
-        row.Children.Add(_unit);
+        _label.HorizontalAlignment = HorizontalAlignment.Left;
+        _label.Text = kind == GaugeKind.Cpu ? "CPU" : "RAM";   // same reason: the first measure must already have its height
+        _line = new NumberLine(15, "ZwText", 9.5, "");
+        _line.Block.HorizontalAlignment = HorizontalAlignment.Left;
 
         _fill = new Border
         {
@@ -366,10 +412,10 @@ internal sealed class GaugeCell : CellView
         meter.Children.Add(_fill);
 
         SetRow(_label, 0);
-        SetRow(row, 1);
+        SetRow(_line.Block, 1);
         SetRow(meter, 2);
         Children.Add(_label);
-        Children.Add(row);
+        Children.Add(_line.Block);
         Children.Add(meter);
     }
 
@@ -381,14 +427,8 @@ internal sealed class GaugeCell : CellView
             _labelText = label;
             _label.Text = label;
         }
-        string value = BarFormat.Percent(percent, Lang.Culture);
-        if (value != _valueText)
-        {
-            _valueText = value;
-            _value.Text = value;
-            _unit.Opacity = percent < 0 ? 0 : 1;
-        }
-        _value.Foreground = percent < 0 ? Palette.Brush("ZwMuted") : Palette.Brush(percent >= 85 ? "ZwRed" : "ZwText");
+        _line.Set(BarFormat.Percent(percent, Lang.Culture), percent < 0 ? "" : "%");
+        _line.Block.Foreground = percent < 0 ? Palette.Brush("ZwMuted") : Palette.Brush(percent >= 85 ? "ZwRed" : "ZwText");
 
         double fraction = BarFormat.Fraction(percent);
         _fill.Background = percent < 0 ? Palette.Brush("ZwMuted") : Palette.LoadBrush(percent);

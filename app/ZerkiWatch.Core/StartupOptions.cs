@@ -7,7 +7,8 @@ namespace ZerkiWatch.Core;
 /// --demo (invented numbers, nothing is cut), --demo-cut (same, starting with Internet cut), --tab home|perf|settings, --lang xx, --size 1100x720, --quit-on-close.
 /// "tray" (or --tray) starts hidden near the clock: this is how the start with Windows launches the program.
 /// --bar shows the floating bar, --no-bar hides it (without them the bar follows the saved choice; the demo starts without it);
-/// --widget and --no-widget do the same for the desktop widget; --scroll 400 scrolls the Settings tab down (to photograph its lower cards).
+/// --widget and --no-widget do the same for the desktop widget; --scroll 400 scrolls the Settings tab down (to photograph its lower cards);
+/// --toast shows an example of the alert notice two seconds after the start (to photograph it).
 /// </summary>
 public sealed class StartupOptions
 {
@@ -31,6 +32,9 @@ public sealed class StartupOptions
 
     public string? Lang { get; init; }
 
+    /// <summary>Show an example of the alert notice shortly after the start (screenshots only).</summary>
+    public bool Toast { get; init; }
+
     /// <summary>How far the Settings tab is scrolled down at the start, in layout units (0 = at the top).</summary>
     public double Scroll { get; init; }
 
@@ -40,7 +44,7 @@ public sealed class StartupOptions
 
     public static StartupOptions Parse(IEnumerable<string> args)
     {
-        bool demo = false, demoCut = false, quitOnClose = false, tray = false;
+        bool demo = false, demoCut = false, quitOnClose = false, tray = false, toast = false;
         bool? bar = null;
         bool? widget = null;
         string tab = "home";
@@ -78,6 +82,7 @@ public sealed class StartupOptions
                     value ??= i + 1 < a.Length ? a[++i] : null;
                     if (!string.IsNullOrWhiteSpace(value)) lang = value.Trim().ToLowerInvariant();
                     break;
+                case "--toast": toast = true; break;
                 case "--scroll":
                     value ??= i + 1 < a.Length ? a[++i] : null;
                     if (value != null && double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double sc)) scroll = Math.Max(0, Math.Min(20000, sc));
@@ -98,6 +103,6 @@ public sealed class StartupOptions
                     break;
             }
         }
-        return new StartupOptions { Demo = demo, DemoCut = demoCut, QuitOnClose = quitOnClose, Tray = tray, Bar = bar, Widget = widget, Tab = tab, Lang = lang, Scroll = scroll, Width = width, Height = height };
+        return new StartupOptions { Demo = demo, DemoCut = demoCut, QuitOnClose = quitOnClose, Tray = tray, Toast = toast, Bar = bar, Widget = widget, Tab = tab, Lang = lang, Scroll = scroll, Width = width, Height = height };
     }
 }

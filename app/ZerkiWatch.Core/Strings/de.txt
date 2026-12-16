@@ -16,3 +16,7 @@ set.widget_hint=Ein Quadrat für den Desktop: Das Zifferblatt zeigt die Download
 tip.dial=Das Zifferblatt ist voll bei {0}
 widget.recv=EMPFANG
 widget.send=SENDEN
+toast.speed=Hoher Datenverkehr: {0} Mbps
+toast.cut=Internet ist seit {0} Min. getrennt
+toast.main=Haupt: {0}
+toast.hint=Klicken, um ZerkiWatch zu öffnen

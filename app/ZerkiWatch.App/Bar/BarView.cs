@@ -174,6 +174,10 @@ internal abstract class BarSegment : Grid
         if (!slim) RowDefinitions.Add(new RowDefinition { Height = new GridLength(SecondRow) });
         PointerEntered += (_, _) => Background = Palette.Brush("ZwHover");
         PointerExited += (_, _) => Background = Ui.Clear;
+        PointerPressed += (_, _) =>
+        {
+            if (ToolTipService.GetToolTip(this) is ToolTip tip) tip.IsOpen = false;   // a click (or the menu that follows a right click) is not a moment for a tooltip
+        };
     }
 
     public abstract void Apply(MonitorSnapshot s, bool local, bool busy);

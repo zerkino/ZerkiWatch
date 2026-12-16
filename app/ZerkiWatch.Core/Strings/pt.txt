@@ -16,3 +16,7 @@ set.widget_hint=Um quadrado para o ambiente de trabalho: o mostrador indica a ve
 tip.dial=O mostrador está cheio a {0}
 widget.recv=RECEBIDO
 widget.send=ENVIADO
+toast.speed=Tráfego elevado: {0} Mbps
+toast.cut=A Internet está cortada há {0} min
+toast.main=Principal: {0}
+toast.hint=Clique para abrir o ZerkiWatch

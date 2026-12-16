@@ -25,6 +25,7 @@ on:
       - 'tools/zw-common.ps1'
       - 'tools/smoke-bar.ps1'
       - 'tools/smoke-widget.ps1'
+      - 'tools/smoke-toast.ps1'
       - 'tools/zw-input.ps1'
       - '.github/workflows/build-app.yml'
 permissions:
@@ -73,6 +74,7 @@ jobs:
           $fail = 0
           $bar = 'ZerkiWatch - bar'
           $widget = 'ZerkiWatch - widget'
+          $toast = 'ZerkiWatch - alert'
           $shots = @(
             @{ Name = 'demo-home'; Args = '--demo --lang fr' },
             @{ Name = 'demo-cut'; Args = '--demo-cut --lang fr' },
@@ -89,7 +91,9 @@ jobs:
             @{ Name = 'demo-widget-cut'; Args = '--demo-cut --widget --tray --lang fr'; Title = $widget; Zoom = 2; Margin = 8; Wait = 8 },
             @{ Name = 'demo-widget-big'; Args = '--demo --widget --tray --lang en'; Title = $widget; Zoom = 1; Margin = 8; Wait = 8; Config = 'WScale=1.5' },
             @{ Name = 'demo-settings-widget'; Args = '--demo --tab settings --scroll 400 --lang fr'; Wait = 10 },
-            @{ Name = 'demo-screen'; Args = '--demo --bar --widget --tray --lang fr'; Title = '*'; Wait = 8 }
+            @{ Name = 'demo-toast'; Args = '--demo --toast --tray --lang fr'; Title = $toast; Zoom = 2; Margin = 8; Wait = 7 },
+            @{ Name = 'demo-toast-en'; Args = '--demo --toast --tray --lang en'; Title = $toast; Zoom = 2; Margin = 8; Wait = 7 },
+            @{ Name = 'demo-screen'; Args = '--demo --bar --widget --toast --tray --lang fr'; Title = '*'; Wait = 9 }
           )
           foreach ($c in $shots) {
             $wait = 10; if ($c.Wait) { $wait = $c.Wait }
@@ -112,6 +116,11 @@ jobs:
         continue-on-error: true
         shell: powershell
         run: powershell -ExecutionPolicy Bypass -File tools\smoke-widget.ps1 -Exe "$PWD\publish\ZerkiWatch.exe"
+      - name: Alert notice used like a person would (appears, stays under the mouse, goes by itself, click opens the window, right click closes it)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File tools\smoke-toast.ps1 -Exe "$PWD\publish\ZerkiWatch.exe"
       - name: Zip + SHA256
         shell: powershell
         run: |

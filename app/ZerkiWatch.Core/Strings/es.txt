@@ -16,3 +16,7 @@ set.widget_hint=Un cuadrado para el escritorio: el dial muestra la velocidad de 
 tip.dial=El dial se llena a {0}
 widget.recv=RECIBIDO
 widget.send=ENVIADO
+toast.speed=Tráfico alto: {0} Mbps
+toast.cut=Internet lleva cortado {0} min
+toast.main=Principal: {0}
+toast.hint=Clic para abrir ZerkiWatch

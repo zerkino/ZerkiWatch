@@ -83,6 +83,13 @@ public class StartupOptionsTests
     }
 
     [Fact]
+    public void TheExampleAlertIsOffUnlessAsked()
+    {
+        Assert.False(StartupOptions.Parse(Array.Empty<string>()).Toast);
+        Assert.True(StartupOptions.Parse(new[] { "--demo", "--toast" }).Toast);
+    }
+
+    [Fact]
     public void TheSettingsTabCanBeScrolledForScreenshots()
     {
         Assert.Equal(0, StartupOptions.Parse(Array.Empty<string>()).Scroll);

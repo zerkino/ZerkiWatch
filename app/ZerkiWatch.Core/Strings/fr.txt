@@ -16,3 +16,7 @@ set.widget_hint=Un carré à poser sur le bureau : le cadran montre la vitesse d
 tip.dial=Le cadran est plein à {0}
 widget.recv=REÇU
 widget.send=ENVOI
+toast.speed=Trafic élevé : {0} Mbps
+toast.cut=Internet est coupé depuis {0} min
+toast.main=Principal : {0}
+toast.hint=Clic pour ouvrir ZerkiWatch

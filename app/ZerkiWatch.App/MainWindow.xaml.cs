@@ -247,6 +247,7 @@ public sealed partial class MainWindow : Window
             _clock.Stop();
             _bar.Shutdown();
             _widget.Shutdown();
+            _toast?.Shutdown();
             try { _tray.Dispose(); } catch (Exception ex) { AppLog.Error("stop tray", ex); }
             try { _monitor.Dispose(); } catch (Exception ex) { AppLog.Error("stop monitor", ex); }
             try { _single?.Dispose(); } catch (Exception ex) { AppLog.Error("stop single instance", ex); }
@@ -260,6 +261,7 @@ public sealed partial class MainWindow : Window
         _bar.SetWanted(_barSettings.BarVisible);
         _widget.PlaceAt(_barSettings.WidgetX, _barSettings.WidgetY);
         _widget.SetWanted(_barSettings.WidgetVisible);
+        if (options.Toast) ScheduleExampleAlert();
         _mode.LoadCached();
         OnModeChanged();
         _monitor.Start();
@@ -739,7 +741,7 @@ public sealed partial class MainWindow : Window
                     ? Lang.Tf("bal.alert_speed_app", a.Mbps.ToString("0", Lang.Culture), a.App)
                     : Lang.Tf("bal.alert_speed", a.Mbps.ToString("0", Lang.Culture));
             AppLog.Info("alert: " + text);
-            _tray.Balloon("ZerkiWatch", text, true);
+            ShowAlert(a, s, text);
         }
     }
 

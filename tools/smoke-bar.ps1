@@ -56,17 +56,17 @@ if ($text -match 'floating window state: ZerkiWatch - bar .*?window=(\d+)x(\d+) 
 }
 if ($text -match 'floating window state: ZerkiWatch - bar (style=\S+ exstyle=\S+)') { Write-Host ('styles of the bar: ' + $Matches[1]) }
 
-# 1. hover: one tooltip on each kind of part (RAM gauge, download, mode), photographed close up
-[ZwInput]::Move($xGauge - 30, $y)
-[ZwInput]::Move($xGauge, $y + 1)
+# 1. hover (before any click): the pointer glides onto one part of each kind (RAM gauge, download, mode) like a hand, tooltip and lit part photographed close up
+[ZwInput]::Glide($xGauge - 30, $y)
+[ZwInput]::Glide($xGauge, $y + 1)
 Start-Sleep -Seconds 2
 Write-ZwShot 'bar-tip-ram' $p.Id 'ZerkiWatch - bar' 2 60
-[ZwInput]::Move($xDl - 30, $y)
-[ZwInput]::Move($xDl, $y + 1)
+[ZwInput]::Glide($xDl - 30, $y)
+[ZwInput]::Glide($xDl, $y + 1)
 Start-Sleep -Seconds 2
 Write-ZwShot 'bar-tip-dl' $p.Id 'ZerkiWatch - bar' 2 60
-[ZwInput]::Move($xMode - 20, $y)
-[ZwInput]::Move($xMode, $y + 1)
+[ZwInput]::Glide($xMode - 20, $y)
+[ZwInput]::Glide($xMode, $y + 1)
 Start-Sleep -Seconds 2
 Write-ZwShot 'bar-tip-mode' $p.Id 'ZerkiWatch - bar' 2 60
 

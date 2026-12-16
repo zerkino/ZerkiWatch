@@ -16,3 +16,7 @@ set.widget_hint=Un quadrato da mettere sul desktop: il quadrante mostra la veloc
 tip.dial=Il quadrante è pieno a {0}
 widget.recv=RICEVUTO
 widget.send=INVIATO
+toast.speed=Traffico elevato: {0} Mbps
+toast.cut=Internet è interrotto da {0} min
+toast.main=Principale: {0}
+toast.hint=Clic per aprire ZerkiWatch

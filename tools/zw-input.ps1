@@ -12,6 +12,8 @@ public static class ZwInput {
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);
+    [DllImport("user32.dll")] public static extern bool GetCursorPos(out Pt p);
+    [StructLayout(LayoutKind.Sequential)] public struct Pt { public int X, Y; }
     public const uint EvMove = 0x0001, EvAbsolute = 0x8000, LEFTDOWN = 0x0002, LEFTUP = 0x0004, RIGHTDOWN = 0x0008, RIGHTUP = 0x0010, WHEEL = 0x0800;
 
     // The cursor goes there AND the system receives a real mouse movement (applications that read pointer input, like WinUI, only see the second).
@@ -24,6 +26,19 @@ public static class ZwInput {
     }
 
     public static void Move(int x, int y) { MoveTo(x, y); Thread.Sleep(120); }
+
+    // Moves the pointer like a hand does: many small steps, slow at both ends (a jump gives the application one single movement, which a person never produces).
+    public static void Glide(int x, int y) {
+        Pt from; GetCursorPos(out from);
+        int steps = 24;
+        for (int i = 1; i <= steps; i++) {
+            double t = (double)i / steps;
+            double e = t * t * (3 - 2 * t);
+            MoveTo((int)Math.Round(from.X + (x - from.X) * e), (int)Math.Round(from.Y + (y - from.Y) * e));
+            Thread.Sleep(15);
+        }
+        Thread.Sleep(150);
+    }
 
     public static void Click(int x, int y) {
         MoveTo(x, y); Thread.Sleep(150);

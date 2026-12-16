@@ -84,17 +84,17 @@ Start-Sleep -Seconds 3
 Write-ZwShot 'widget-internet' $p.Id 'ZerkiWatch - widget' 2 8
 Check ((Count '(?m)mode: INTERNET\s*$') -gt $back0) 'a second click on the dial restores Internet (the log says INTERNET)'
 
-# 2. hover: a tooltip on the dial, on the received speed and on the processor (photographed with some desktop around, the tooltip is a window of its own)
-[ZwInput]::Move($s.DialX - 30, $s.DialY)
-[ZwInput]::Move($s.DialX, $s.DialY + 1)
+# 2. hover: the pointer glides from one part to the next like a hand (tooltip + lit box), photographed with some desktop around (the tooltip is a window of its own)
+[ZwInput]::Glide($s.DialX - 30, $s.DialY)
+[ZwInput]::Glide($s.DialX, $s.DialY + 1)
 Start-Sleep -Seconds 2
 Write-ZwShot 'widget-tip-dial' $p.Id 'ZerkiWatch - widget' 1 130
-[ZwInput]::Move($s.LeftX - 20, $s.TopY)
-[ZwInput]::Move($s.LeftX, $s.TopY + 1)
+[ZwInput]::Glide($s.LeftX - 20, $s.TopY)
+[ZwInput]::Glide($s.LeftX, $s.TopY + 1)
 Start-Sleep -Seconds 2
 Write-ZwShot 'widget-tip-dl' $p.Id 'ZerkiWatch - widget' 1 130
-[ZwInput]::Move($s.LeftX - 20, $s.BottomY)
-[ZwInput]::Move($s.LeftX, $s.BottomY + 1)
+[ZwInput]::Glide($s.LeftX - 20, $s.BottomY)
+[ZwInput]::Glide($s.LeftX, $s.BottomY + 1)
 Start-Sleep -Seconds 2
 Write-ZwShot 'widget-tip-cpu' $p.Id 'ZerkiWatch - widget' 1 130
 

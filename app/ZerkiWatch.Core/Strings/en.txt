@@ -16,3 +16,7 @@ set.widget_hint=A square to put on your desktop: the dial shows the download spe
 tip.dial=The dial is full at {0}
 widget.recv=RECEIVED
 widget.send=SENT
+toast.speed=Heavy traffic: {0} Mbps
+toast.cut=Internet has been cut for {0} min
+toast.main=Top: {0}
+toast.hint=Click to open ZerkiWatch
