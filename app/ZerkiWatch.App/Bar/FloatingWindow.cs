@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Input;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -36,7 +37,10 @@ internal abstract class FloatingWindow : Window
     private bool _suppressed;
     private double _lastDpi = 1.0;
     private bool _pressed;
+    private bool _mouse;
     private bool _dragging;
+    private int _events;
+    private int _ticks;
     private double _pressX;
     private double _pressY;
     private Native.Pt _pressCursor;
@@ -44,6 +48,7 @@ internal abstract class FloatingWindow : Window
     private long _lastClick;
     private Native.Pt _lastClickAt;
     private int _keepTicks;
+    private readonly DispatcherQueueTimer _follow;
 
     protected FloatingWindow(string title, bool top)
     {
@@ -62,11 +67,19 @@ internal abstract class FloatingWindow : Window
         Native.MakeToolWindow(_hwnd);
         Native.SmoothFrame(_hwnd);
 
+        // While a mouse button is held, the system is also asked where the mouse is and whether the button is still down, every 16 ms:
+        // a tooltip or a menu that appears in the middle of a drag can take the pointer away from the window (capture lost) without
+        // telling that the button went up, and the window would stop in the middle of the move (seen on the test machine).
+        _follow = DispatcherQueue.CreateTimer();
+        _follow.Interval = TimeSpan.FromMilliseconds(16);
+        _follow.IsRepeating = true;
+        _follow.Tick += (_, _) => Follow();
+
         _root.PointerPressed += OnPressed;
         _root.PointerMoved += OnMoved;
         _root.PointerReleased += OnReleased;
-        _root.PointerCanceled += (_, _) => _pressed = false;
-        _root.PointerCaptureLost += (_, _) => _pressed = false;
+        _root.PointerCanceled += OnLostPointer;
+        _root.PointerCaptureLost += OnLostPointer;
         _root.RightTapped += OnRightTapped;
         _root.PointerWheelChanged += OnWheel;
         Content = _root;
@@ -320,40 +333,92 @@ internal abstract class FloatingWindow : Window
         _pressX = point.Position.X;
         _pressY = point.Position.Y;
         _pressed = true;
+        _mouse = e.Pointer.PointerDeviceType == PointerDeviceType.Mouse;
         _dragging = false;
+        _events = 0;
+        _ticks = 0;
+        Ui.Held = true;
         _root.CapturePointer(e.Pointer);
+        if (_mouse) _follow.Start();
         e.Handled = true;
     }
 
     private void OnMoved(object sender, PointerRoutedEventArgs e)
     {
         if (!_pressed) return;
+        _events++;
+        if (Drag()) e.Handled = true;
+    }
+
+    private void OnReleased(object sender, PointerRoutedEventArgs e)
+    {
+        if (!_pressed) return;
+        e.Handled = true;
+        End();
+    }
+
+    /// <summary>The pointer was taken away or the touch was cancelled. With a mouse the button is watched by <see cref="Follow"/> instead.</summary>
+    private void OnLostPointer(object sender, PointerRoutedEventArgs e)
+    {
+        if (_pressed && !_mouse) EndWithoutClick();
+    }
+
+    /// <summary>Every 16 ms while a mouse button is held: follows the mouse, and ends the gesture when the button is up.</summary>
+    private void Follow()
+    {
+        if (!_pressed)
+        {
+            _follow.Stop();
+            return;
+        }
+        _ticks++;
+        if (!Native.PrimaryButtonDown())
+        {
+            End();   // the release was not told to us, it is over all the same
+            return;
+        }
+        Drag();
+    }
+
+    /// <summary>Puts the window where the mouse pulls it (once the mouse has moved by a few pixels). True while it is a drag.</summary>
+    private bool Drag()
+    {
         Native.GetCursorPos(out Native.Pt now);
         double dpi = Native.Dpi(_hwnd);
         int dx = now.X - _pressCursor.X;
         int dy = now.Y - _pressCursor.Y;
         if (!_dragging)
         {
-            if (Math.Abs(dx) < DragDip * dpi && Math.Abs(dy) < DragDip * dpi) return;
+            if (Math.Abs(dx) < DragDip * dpi && Math.Abs(dy) < DragDip * dpi) return false;
             _dragging = true;
         }
         SizeInt32 size = AppWindow.Size;
         var wanted = new PxRect(_pressWindow.X + dx, _pressWindow.Y + dy, size.Width, size.Height);
         PxRect area = BarGeometry.NearestArea(wanted, WorkAreas());
         PxPoint snapped = BarGeometry.Snap(wanted, area, (int)Math.Round(SnapDip * dpi));
-        AppWindow.Move(new PointInt32(snapped.X, snapped.Y));
-        e.Handled = true;
+        PointInt32 here = AppWindow.Position;
+        if (here.X != snapped.X || here.Y != snapped.Y) AppWindow.Move(new PointInt32(snapped.X, snapped.Y));
+        return true;
     }
 
-    private void OnReleased(object sender, PointerRoutedEventArgs e)
+    private void EndWithoutClick()
     {
-        if (!_pressed) return;
-        bool wasDrag = _dragging;
         _pressed = false;
         _dragging = false;
-        try { _root.ReleasePointerCapture(e.Pointer); }
+        Ui.Held = false;
+        _follow.Stop();
+    }
+
+    /// <summary>The button went up: a drag is over (its last place counts, even if the last movements were not told), or it was a click.</summary>
+    private void End()
+    {
+        if (!_pressed) return;
+        Drag();
+        bool wasDrag = _dragging;
+        if (wasDrag) AppLog.Info("drag of " + Title + " ended: " + _events + " pointer events, " + _ticks + " ticks, at " + AppWindow.Position.X + "," + AppWindow.Position.Y);
+        EndWithoutClick();
+        try { _root.ReleasePointerCaptures(); }
         catch (Exception) { }
-        e.Handled = true;
         if (wasDrag)
         {
             Moved?.Invoke();

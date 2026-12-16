@@ -23,6 +23,20 @@ internal static class Ui
     public static readonly FontFamily Mono = new("Cascadia Mono, Consolas");
     public static readonly SolidColorBrush Clear = new(Colors.Transparent);
 
+    /// <summary>True while a mouse button is held on a floating window (a click, or the start of a drag): no tooltip opens then.</summary>
+    public static bool Held { get; set; }
+
+    /// <summary>A tooltip that closes again at once when it would open during a press: it popped up in the middle of a drag and took the pointer.</summary>
+    public static ToolTip NewTip()
+    {
+        var tip = new ToolTip();
+        tip.Opened += (_, _) =>
+        {
+            if (Held) tip.IsOpen = false;
+        };
+        return tip;
+    }
+
     public static TextBlock Text(double size, string brush, FontFamily family, Windows.UI.Text.FontWeight weight, int spacing = 0)
     {
         return new TextBlock
@@ -196,7 +210,7 @@ internal sealed class ModeSegment : BarSegment
     private readonly SolidColorBrush _ink = new(Colors.Gray);
     private readonly StackPanel _row;
     private readonly TextBlock _label;
-    private readonly ToolTip _tip = new();
+    private readonly ToolTip _tip = Ui.NewTip();
     private Storyboard? _pulse;
     private bool? _local;
     private bool _busy;
@@ -304,7 +318,7 @@ internal sealed class RateSegment : BarSegment
     private readonly TextBlock _value;
     private readonly TextBlock _unit;
     private readonly Sparkline? _curve;
-    private readonly ToolTip _tip = new();
+    private readonly ToolTip _tip = Ui.NewTip();
     private string _valueText = "";
     private string _unitText = "";
 
@@ -381,7 +395,7 @@ internal sealed class GaugeSegment : BarSegment
     private readonly TextBlock _unit;
     private readonly Border? _fill;
     private readonly ScaleTransform? _grow;
-    private readonly ToolTip _tip = new();
+    private readonly ToolTip _tip = Ui.NewTip();
     private string _labelText = "";
     private string _valueText = "";
     private double _shown;

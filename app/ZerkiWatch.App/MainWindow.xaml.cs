@@ -514,7 +514,15 @@ public sealed partial class MainWindow : Window
         {
             DisplayArea area = DisplayArea.GetFromPoint(new PointInt32(x, y), DisplayAreaFallback.Nearest);
             bool above = y > area.OuterBounds.Y + area.OuterBounds.Height / 2;
-            _tray.ShowMenuAt(build(), x, y, above);
+            Ui.Held = true;   // no tooltip over the menu (the mouse stays on the part that was clicked, which would explain itself again)
+            try
+            {
+                _tray.ShowMenuAt(build(), x, y, above);
+            }
+            finally
+            {
+                Ui.Held = false;
+            }
         }
         catch (Exception ex) { AppLog.Error(what, ex); }
     }

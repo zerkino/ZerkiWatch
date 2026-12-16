@@ -38,7 +38,7 @@ internal sealed class DialView : Grid
     private readonly Run _fraction = new();
     private readonly TextBlock _unit;
     private readonly TextBlock _mode;
-    private readonly ToolTip _tip = new();
+    private readonly ToolTip _tip = Ui.NewTip();
     private double _shown;
     private double _from;
     private double _to;
@@ -315,7 +315,7 @@ internal sealed class NumberLine
 internal abstract class CellView : Grid
 {
     protected const double StripHeight = 12;
-    private readonly ToolTip _tip = new();
+    private readonly ToolTip _tip = Ui.NewTip();
 
     protected CellView()
     {

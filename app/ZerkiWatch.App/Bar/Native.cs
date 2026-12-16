@@ -95,6 +95,22 @@ internal static class Native
     [DllImport("user32.dll")]
     public static extern uint GetDoubleClickTime();
 
+    [DllImport("user32.dll")]
+    private static extern short GetAsyncKeyState(int key);
+
+    [DllImport("user32.dll")]
+    private static extern int GetSystemMetrics(int index);
+
+    /// <summary>True while the main button of the mouse (the left one, or the right one for a left-handed setup) is held down, as the system sees it.</summary>
+    public static bool PrimaryButtonDown()
+    {
+        const int SmSwapButton = 23;
+        const int VkLButton = 0x01;
+        const int VkRButton = 0x02;
+        int key = GetSystemMetrics(SmSwapButton) != 0 ? VkRButton : VkLButton;
+        return (GetAsyncKeyState(key) & 0x8000) != 0;
+    }
+
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
