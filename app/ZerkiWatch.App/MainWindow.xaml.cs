@@ -201,6 +201,7 @@ public sealed partial class MainWindow : Window
         SettingsView.WidgetTopChanged += SetWidgetTop;
         SettingsView.WidgetScaleChosen += SetWidgetScale;
         SettingsView.WidgetResetRequested += ResetWidget;
+        SettingsView.AlertTestRequested += ShowExampleAlert;
         ShowTab(options.Tab switch
         {
             "perf" or "performance" => Tab.Perf,
@@ -514,15 +515,7 @@ public sealed partial class MainWindow : Window
         {
             DisplayArea area = DisplayArea.GetFromPoint(new PointInt32(x, y), DisplayAreaFallback.Nearest);
             bool above = y > area.OuterBounds.Y + area.OuterBounds.Height / 2;
-            Ui.Held = true;   // no tooltip over the menu (the mouse stays on the part that was clicked, which would explain itself again)
-            try
-            {
-                _tray.ShowMenuAt(build(), x, y, above);
-            }
-            finally
-            {
-                Ui.Held = false;
-            }
+            _tray.ShowMenuAt(build(), x, y, above);
         }
         catch (Exception ex) { AppLog.Error(what, ex); }
     }

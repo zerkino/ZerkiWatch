@@ -20,3 +20,4 @@ toast.speed=Traffico elevato: {0} Mbps
 toast.cut=Internet è interrotto da {0} min
 toast.main=Principale: {0}
 toast.hint=Clic per aprire ZerkiWatch
+set.alert_test=Prova l'avviso

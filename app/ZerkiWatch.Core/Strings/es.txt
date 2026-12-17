@@ -20,3 +20,4 @@ toast.speed=Tráfico alto: {0} Mbps
 toast.cut=Internet lleva cortado {0} min
 toast.main=Principal: {0}
 toast.hint=Clic para abrir ZerkiWatch
+set.alert_test=Probar la alerta

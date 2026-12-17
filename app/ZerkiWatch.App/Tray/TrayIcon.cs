@@ -312,6 +312,7 @@ internal sealed class TrayIcon : IDisposable
     private void Track(List<TrayMenuItem> items, int x, int y, bool above, bool giveFocusBack)
     {
         IntPtr root = Build(items);
+        ZerkiWatch.Bar.Ui.Held = true;   // while a menu is open the floating windows do not climb back over it and no tooltip opens
         try
         {
             IntPtr before = giveFocusBack ? GetForegroundWindow() : IntPtr.Zero;
@@ -324,6 +325,7 @@ internal sealed class TrayIcon : IDisposable
         }
         finally
         {
+            ZerkiWatch.Bar.Ui.Held = false;
             DestroyMenu(root);   // also destroys the sub-menus
         }
     }

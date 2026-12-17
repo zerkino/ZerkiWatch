@@ -178,6 +178,7 @@
                         <ComboBox x:Name="AlertCutBox" Grid.Column="1" MinWidth="120" />
                         <ToggleSwitch x:Name="AlertCutSwitch" Grid.Column="2" OnContent="" OffContent="" MinWidth="0" Margin="0,0,-8,0" />
                     </Grid>
+                    <Button x:Name="AlertTestButton" HorizontalAlignment="Left" Padding="14,7" />
                 </StackPanel>
             </Border>
 

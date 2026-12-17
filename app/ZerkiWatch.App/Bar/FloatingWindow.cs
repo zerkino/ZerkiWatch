@@ -270,7 +270,7 @@ internal abstract class FloatingWindow : Window
     public void Keep()
     {
         if (!IsShown) return;
-        if (_top && !_pressed) Native.Raise(_hwnd, true);
+        if (_top && !_pressed && !Ui.Held) Native.Raise(_hwnd, true);   // not over a menu that is open: the menu would end up under the window
         _keepTicks++;
         if (_keepTicks == 3) AppLog.Info("floating window state: " + Title + " " + Native.Describe(_hwnd));
         if (_keepTicks % 5 == 0) EnsureOnScreen();

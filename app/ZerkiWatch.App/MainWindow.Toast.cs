@@ -58,20 +58,23 @@ public sealed partial class MainWindow
         }
     }
 
-    /// <summary>--toast: an example of the notice, two seconds after the start (same texts as the model, to photograph it).</summary>
+    /// <summary>--toast: the example of the notice two seconds after the start (to photograph it).</summary>
     private void ScheduleExampleAlert()
     {
         _example = _queue.CreateTimer();
         _example.Interval = TimeSpan.FromSeconds(2);
         _example.IsRepeating = false;
-        _example.Tick += (_, _) =>
-        {
-            try
-            {
-                Toast().ShowAlert(Lang.Tf("toast.speed", "94"), Lang.Tf("toast.main", "Steam · Windows Update"));
-            }
-            catch (Exception ex) { AppLog.Error("example alert", ex); }
-        };
+        _example.Tick += (_, _) => ShowExampleAlert();
         _example.Start();
+    }
+
+    /// <summary>An example of the notice, with the texts of the model: the "Try the alert" button of the Settings, and --toast.</summary>
+    private void ShowExampleAlert()
+    {
+        try
+        {
+            Toast().ShowAlert(Lang.Tf("toast.speed", "94"), Lang.Tf("toast.main", "Steam · Windows Update"));
+        }
+        catch (Exception ex) { AppLog.Error("example alert", ex); }
     }
 }

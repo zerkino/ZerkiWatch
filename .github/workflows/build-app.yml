@@ -91,6 +91,7 @@ jobs:
             @{ Name = 'demo-widget-cut'; Args = '--demo-cut --widget --tray --lang fr'; Title = $widget; Zoom = 2; Margin = 8; Wait = 8 },
             @{ Name = 'demo-widget-big'; Args = '--demo --widget --tray --lang en'; Title = $widget; Zoom = 1; Margin = 8; Wait = 8; Config = 'WScale=1.5' },
             @{ Name = 'demo-settings-widget'; Args = '--demo --tab settings --scroll 400 --lang fr'; Wait = 10 },
+            @{ Name = 'demo-settings-alerts'; Args = '--demo --tab settings --scroll 3000 --lang fr'; Wait = 10 },
             @{ Name = 'demo-toast'; Args = '--demo --toast --tray --lang fr'; Title = $toast; Zoom = 2; Margin = 8; Wait = 7 },
             @{ Name = 'demo-toast-en'; Args = '--demo --toast --tray --lang en'; Title = $toast; Zoom = 2; Margin = 8; Wait = 7 },
             @{ Name = 'demo-screen'; Args = '--demo --bar --widget --toast --tray --lang fr'; Title = '*'; Wait = 9 }

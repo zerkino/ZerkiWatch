@@ -20,3 +20,4 @@ toast.speed=Hoher Datenverkehr: {0} Mbps
 toast.cut=Internet ist seit {0} Min. getrennt
 toast.main=Haupt: {0}
 toast.hint=Klicken, um ZerkiWatch zu öffnen
+set.alert_test=Warnung ausprobieren

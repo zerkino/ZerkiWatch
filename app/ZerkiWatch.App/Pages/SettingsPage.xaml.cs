@@ -45,6 +45,9 @@ public sealed partial class SettingsPage : UserControl
     /// <summary>Minutes, 0 = off.</summary>
     public event Action<int>? AlertCutChanged;
 
+    /// <summary>The button that shows an example of the alert notice.</summary>
+    public event Action? AlertTestRequested;
+
     /// <summary>The letters of the disks to show ("C:").</summary>
     public event Action<IReadOnlyList<string>>? DisksChanged;
 
@@ -121,6 +124,7 @@ public sealed partial class SettingsPage : UserControl
             DispatcherQueue.TryEnqueue(() => WidgetScaleChosen?.Invoke(scale));   // the box is rebuilt by the answer: after the click is over
         };
         WidgetResetButton.Click += (_, _) => WidgetResetRequested?.Invoke();
+        AlertTestButton.Click += (_, _) => AlertTestRequested?.Invoke();
         int column = 0;
         foreach (BarItem item in BarSettings.AllItems)
         {
@@ -223,6 +227,7 @@ public sealed partial class SettingsPage : UserControl
             AutoLabel.Text = Lang.T("menu.auto");
             AlertSpeedLabel.Text = Lang.T("set.alert_speed");
             AlertCutLabel.Text = Lang.T("set.alert_cut");
+            AlertTestButton.Content = Lang.T("set.alert_test");
             NoDisks.Text = Lang.T("menu.nodisks");
             BarTitle.Text = Lang.T("menu.bar");
             BarShowLabel.Text = Lang.T("menu.bar_show");
