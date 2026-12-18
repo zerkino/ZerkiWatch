@@ -63,6 +63,10 @@ jobs:
         if: ${{ !cancelled() }}
         shell: powershell
         run: powershell -ExecutionPolicy Bypass -File tools\smoke-app.ps1 -Exe "$PWD\publish\ZerkiWatch.exe" -Wait 12 -ShotName real-perf -AppArgs '--tab perf --lang fr --no-bar --quit-on-close'
+      - name: History tab with the real files (nothing recorded yet on a new machine)
+        if: ${{ !cancelled() }}
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File tools\smoke-app.ps1 -Exe "$PWD\publish\ZerkiWatch.exe" -Wait 12 -ShotName real-history -AppArgs '--tab history --lang fr --no-bar --quit-on-close'
       - name: One at a time - hidden start, then a second start must wake the first (screenshot)
         if: ${{ !cancelled() }}
         shell: powershell
@@ -80,6 +84,14 @@ jobs:
             @{ Name = 'demo-cut'; Args = '--demo-cut --lang fr' },
             @{ Name = 'demo-perf'; Args = '--demo --tab perf --lang fr' },
             @{ Name = 'demo-perf-en'; Args = '--demo --tab perf --lang en' },
+            @{ Name = 'demo-history'; Args = '--demo --tab history --lang fr' },
+            @{ Name = 'demo-history-week'; Args = '--demo --tab history --range week --hover 0.7 --lang fr' },
+            @{ Name = 'demo-history-hour'; Args = '--demo --tab history --range hour --hover 0.45 --lang fr' },
+            @{ Name = 'demo-history-perf'; Args = '--demo --tab history --scroll 330 --hover 0.3 --lang fr' },
+            @{ Name = 'demo-history-days'; Args = '--demo --tab history --scroll 700 --lang fr' },
+            @{ Name = 'demo-history-end'; Args = '--demo --tab history --scroll 3000 --lang fr' },
+            @{ Name = 'demo-history-en'; Args = '--demo --tab history --lang en' },
+            @{ Name = 'demo-history-narrow'; Args = '--demo --tab history --scroll 3000 --size 820x700 --lang de' },
             @{ Name = 'demo-settings'; Args = '--demo --tab settings --lang fr' },
             @{ Name = 'demo-settings-en'; Args = '--demo --tab settings --lang en' },
             @{ Name = 'demo-en'; Args = '--demo --lang en' },

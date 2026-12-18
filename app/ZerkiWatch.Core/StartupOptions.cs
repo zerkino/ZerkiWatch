@@ -4,10 +4,11 @@ namespace ZerkiWatch.Core;
 
 /// <summary>
 /// Command line of ZerkiWatch. Only for tests and screenshots (the normal start has no option):
-/// --demo (invented numbers, nothing is cut), --demo-cut (same, starting with Internet cut), --tab home|perf|settings, --lang xx, --size 1100x720, --quit-on-close.
+/// --demo (invented numbers, nothing is cut), --demo-cut (same, starting with Internet cut), --tab home|perf|history|settings, --lang xx, --size 1100x720, --quit-on-close.
 /// "tray" (or --tray) starts hidden near the clock: this is how the start with Windows launches the program.
 /// --bar shows the floating bar, --no-bar hides it (without them the bar follows the saved choice; the demo starts without it);
-/// --widget and --no-widget do the same for the desktop widget; --scroll 400 scrolls the Settings tab down (to photograph its lower cards);
+/// --widget and --no-widget do the same for the desktop widget; --scroll 400 scrolls the Settings or the History tab down (to photograph its lower cards);
+/// --range hour|day|week chooses the curves of the History tab and --hover 0.7 shows the little window of the mouse at 70 % of the width of its charts (to photograph them);
 /// --toast shows an example of the alert notice two seconds after the start (to photograph it).
 /// </summary>
 public sealed class StartupOptions
@@ -35,8 +36,14 @@ public sealed class StartupOptions
     /// <summary>Show an example of the alert notice shortly after the start (screenshots only).</summary>
     public bool Toast { get; init; }
 
-    /// <summary>How far the Settings tab is scrolled down at the start, in layout units (0 = at the top).</summary>
+    /// <summary>How far the Settings tab (or the History tab) is scrolled down at the start, in layout units (0 = at the top).</summary>
     public double Scroll { get; init; }
+
+    /// <summary>The curves the History tab starts with: "hour", "day" or "week" (null = the usual one, a day).</summary>
+    public string? Range { get; init; }
+
+    /// <summary>Where the little window of the mouse is shown on the charts of the History tab, from 0 (left) to 1 (right); a negative number = not shown.</summary>
+    public double Hover { get; init; } = -1;
 
     public int Width { get; init; } = 1060;
 
@@ -49,8 +56,10 @@ public sealed class StartupOptions
         bool? widget = null;
         string tab = "home";
         string? lang = null;
+        string? range = null;
         int width = 1060, height = 700;
         double scroll = 0;
+        double hover = -1;
         string[] a = args.ToArray();
         for (int i = 0; i < a.Length; i++)
         {
@@ -87,6 +96,14 @@ public sealed class StartupOptions
                     value ??= i + 1 < a.Length ? a[++i] : null;
                     if (value != null && double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double sc)) scroll = Math.Max(0, Math.Min(20000, sc));
                     break;
+                case "--range":
+                    value ??= i + 1 < a.Length ? a[++i] : null;
+                    if (!string.IsNullOrWhiteSpace(value)) range = value.Trim().ToLowerInvariant();
+                    break;
+                case "--hover":
+                    value ??= i + 1 < a.Length ? a[++i] : null;
+                    if (value != null && double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double hv)) hover = Math.Max(0, Math.Min(1, hv));
+                    break;
                 case "--size":
                     value ??= i + 1 < a.Length ? a[++i] : null;
                     if (value != null)
@@ -103,6 +120,6 @@ public sealed class StartupOptions
                     break;
             }
         }
-        return new StartupOptions { Demo = demo, DemoCut = demoCut, QuitOnClose = quitOnClose, Tray = tray, Toast = toast, Bar = bar, Widget = widget, Tab = tab, Lang = lang, Scroll = scroll, Width = width, Height = height };
+        return new StartupOptions { Demo = demo, DemoCut = demoCut, QuitOnClose = quitOnClose, Tray = tray, Toast = toast, Bar = bar, Widget = widget, Tab = tab, Lang = lang, Scroll = scroll, Range = range, Hover = hover, Width = width, Height = height };
     }
 }

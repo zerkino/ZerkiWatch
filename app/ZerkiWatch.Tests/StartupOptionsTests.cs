@@ -99,4 +99,24 @@ public class StartupOptionsTests
         Assert.Equal(0, StartupOptions.Parse(new[] { "--scroll", "abc" }).Scroll);        // not a number: ignored
         Assert.Equal(20000, StartupOptions.Parse(new[] { "--scroll", "999999" }).Scroll);
     }
+
+    [Fact]
+    public void TheHistoryTabCanBeChosenForScreenshots()
+    {
+        StartupOptions normal = StartupOptions.Parse(Array.Empty<string>());
+        Assert.Null(normal.Range);
+        Assert.True(normal.Hover < 0);   // no little window unless asked
+
+        StartupOptions week = StartupOptions.Parse(new[] { "--demo", "--tab", "history", "--range", "Week", "--hover", "0.7" });
+        Assert.Equal("history", week.Tab);
+        Assert.Equal("week", week.Range);
+        Assert.Equal(0.7, week.Hover);
+
+        Assert.Equal("hour", StartupOptions.Parse(new[] { "--range=hour" }).Range);
+        Assert.Equal(0.25, StartupOptions.Parse(new[] { "--hover=0.25" }).Hover);
+        Assert.Equal(1, StartupOptions.Parse(new[] { "--hover", "7" }).Hover);            // kept between 0 and 1
+        Assert.Equal(0, StartupOptions.Parse(new[] { "--hover", "-3" }).Hover);
+        Assert.True(StartupOptions.Parse(new[] { "--hover", "abc" }).Hover < 0);          // not a number: ignored
+        Assert.Null(StartupOptions.Parse(new[] { "--range", " " }).Range);                // empty: ignored
+    }
 }

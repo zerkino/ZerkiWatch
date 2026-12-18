@@ -1,5 +1,6 @@
 using ZerkiWatch.Core.Apps;
 using ZerkiWatch.Core.Diagnostics;
+using ZerkiWatch.Core.History;
 using ZerkiWatch.Core.Localization;
 using ZerkiWatch.Core.Net;
 
@@ -36,6 +37,13 @@ public sealed class MonitorService : IMonitorSource
     public EtwMonitor Etw => _etw;
 
     public HardwareSampler Hardware => _hw;
+
+    /// <summary>Where what every program moves is added up for the ranking of the history (set before <see cref="Start"/>).</summary>
+    public AppTotals? Totals
+    {
+        get => _usage.Totals;
+        set => _usage.Totals = value;
+    }
 
     public bool Slow
     {

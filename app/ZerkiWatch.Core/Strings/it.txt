@@ -21,3 +21,6 @@ toast.cut=Internet è interrotto da {0} min
 toast.main=Principale: {0}
 toast.hint=Clic per aprire ZerkiWatch
 set.alert_test=Prova l'avviso
+ui.tab_history=Cronologia
+hist.peak=picco {0}
+hist.avg=media {0}

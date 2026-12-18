@@ -20,6 +20,7 @@ using ZerkiWatch.Core.Bar;
 using ZerkiWatch.Core.Config;
 using ZerkiWatch.Core.Diagnostics;
 using ZerkiWatch.Core.Firewall;
+using ZerkiWatch.Core.History;
 using ZerkiWatch.Core.Localization;
 using ZerkiWatch.Core.Modes;
 using ZerkiWatch.Core.Monitoring;
@@ -87,6 +88,10 @@ public sealed partial class MainWindow : Window
     private readonly BarSettings _barSettings;
     private readonly BarWindow _bar;
     private readonly WidgetWindow _widget;
+    private readonly HistoryStore _history;
+    private readonly AppTotals _appTotals;
+    private readonly HistoryRecorder _recorder;
+    private int _historyErrors;
     private bool _fullScreen;
     private bool _demoAutostart;
     private int _seconds;
@@ -97,6 +102,7 @@ public sealed partial class MainWindow : Window
     {
         Home,
         Perf,
+        History,
         Settings,
     }
 
@@ -120,6 +126,7 @@ public sealed partial class MainWindow : Window
         TitleVersion.Text = AppInfo.Version + (options.Demo ? "   DEMO" : "");
         TabHome.Content = Lang.T("ui.tab_home");
         TabPerf.Content = Lang.T("ui.tab_perf");
+        TabHistory.Content = Lang.T("ui.tab_history");
         TabSettings.Content = Lang.T("ui.tab_settings");
 
         SetupWindow();
@@ -132,14 +139,25 @@ public sealed partial class MainWindow : Window
             var fake = new FakeFirewall { Mode = options.DemoCut ? NetMode.Local : NetMode.Internet, Delay = 700 };
             _mode = new ModeController(fake, dir, () => Task.FromResult(new NetTests(fake.Mode == NetMode.Internet, true)));
             _monitor = new DemoMonitor();
+            // a week of invented history, so that the curves, the days, the months and the ranking are full
+            _history = new HistoryStore(dir);
+            _appTotals = new AppTotals(dir);
+            try { DemoHistory.Fill(_history, _appTotals, DateTime.Now); }
+            catch (Exception ex) { AppLog.Error("demo history", ex); }
         }
         else
         {
             _mode = new ModeController(new WindowsFirewall(), AppInfo.ConfigDir);
-            _monitor = new MonitorService { WantedDisks = HardwareSampler.WantedFromConfig(_config) };
+            // the files of the history are the ones of the PowerShell version too: what it recorded is shown as it is
+            _history = new HistoryStore(AppInfo.ConfigDir);
+            _appTotals = new AppTotals(AppInfo.ConfigDir);
+            LoadHistory();
+            _monitor = new MonitorService { WantedDisks = HardwareSampler.WantedFromConfig(_config), Totals = _appTotals };
             _alerts.SpeedLimitMbps = _config.GetInt("AlertSpeed", 0, 0, 10000);
             _alerts.CutMinutes = _config.GetInt("AlertCut", 0, 0, 1440);
         }
+        _recorder = new HistoryRecorder(_history);
+        HistoryView.Attach(_history, _appTotals);
         if (options.Tray) _monitor.Slow = true;   // started hidden near the clock
 
         _tray = new TrayIcon { MenuProvider = BuildTrayMenu };
@@ -160,18 +178,23 @@ public sealed partial class MainWindow : Window
             _tray.Balloon("ZerkiWatch", Lang.Tf("bal.cut_timed", until.ToLocalTime().ToString("t", Lang.Culture)), false));
         _mode.TimedCutEnded += (_, _) => _queue.TryEnqueue(() =>
             _tray.Balloon("ZerkiWatch", Lang.T("bal.cut_end"), false));
-        _monitor.Updated += snapshot => _queue.TryEnqueue(() =>
+        _monitor.Updated += snapshot =>
         {
-            CheckAlerts(snapshot);
-            UpdateBar(snapshot);
-            UpdateWidget(snapshot);
-            OnSnapshot(snapshot);
-        });
+            RecordHistory(snapshot);   // here, on the thread of the measures: it goes on while every window is hidden
+            _queue.TryEnqueue(() =>
+            {
+                CheckAlerts(snapshot);
+                UpdateBar(snapshot);
+                UpdateWidget(snapshot);
+                OnSnapshot(snapshot);
+            });
+        };
         Home.PowerClicked += () => _ = _mode.ToggleAsync();
         Home.RetestClicked += () => _ = _mode.RetestAsync();
         Home.CutClicked += kind => _ = _mode.StartTimedCutAsync(kind);
         TabHome.Click += (_, _) => ShowTab(Tab.Home);
         TabPerf.Click += (_, _) => ShowTab(Tab.Perf);
+        TabHistory.Click += (_, _) => ShowTab(Tab.History);
         TabSettings.Click += (_, _) => ShowTab(Tab.Settings);
         SettingsView.LanguageChosen += SetLanguage;
         SettingsView.AutostartChanged += on => _ = SetAutostartAsync(on);
@@ -202,14 +225,23 @@ public sealed partial class MainWindow : Window
         SettingsView.WidgetScaleChosen += SetWidgetScale;
         SettingsView.WidgetResetRequested += ResetWidget;
         SettingsView.AlertTestRequested += ShowExampleAlert;
-        ShowTab(options.Tab switch
+        // only to photograph the History tab: which curves (--range) and the little window of the mouse (--hover)
+        if (options.Range != null) HistoryView.SetRange(RangeOf(options.Range));
+        if (options.Hover >= 0) HistoryView.PreviewHover(options.Hover);
+        Tab first = options.Tab switch
         {
             "perf" or "performance" => Tab.Perf,
+            "history" or "hist" => Tab.History,
             "settings" or "set" => Tab.Settings,
             _ => Tab.Home,
-        });
+        };
+        ShowTab(first);
         RefreshSettings();
-        if (options.Scroll > 0) SettingsView.ScrollTo(options.Scroll);
+        if (options.Scroll > 0)
+        {
+            if (first == Tab.History) HistoryView.ScrollTo(options.Scroll);
+            else SettingsView.ScrollTo(options.Scroll);
+        }
 
         _clock = _queue.CreateTimer();
         _clock.Interval = TimeSpan.FromSeconds(1);
@@ -251,6 +283,13 @@ public sealed partial class MainWindow : Window
             _toast?.Shutdown();
             try { _tray.Dispose(); } catch (Exception ex) { AppLog.Error("stop tray", ex); }
             try { _monitor.Dispose(); } catch (Exception ex) { AppLog.Error("stop monitor", ex); }
+            try
+            {
+                // the minute that is going on and the totals of the day and of the programs are written down
+                _recorder.Close();
+                _appTotals.Save(DateTime.Now);
+            }
+            catch (Exception ex) { AppLog.Error("stop history", ex); }
             try { _single?.Dispose(); } catch (Exception ex) { AppLog.Error("stop single instance", ex); }
             AppLog.Info("window closed");
         };
@@ -336,6 +375,7 @@ public sealed partial class MainWindow : Window
         if (!AppWindow.IsVisible) return;   // hidden near the clock: the screens are brought up to date when the window comes back
         Home.ShowMonitor(s);
         Perf.ShowMonitor(s);
+        if (HistoryView.Visibility == Visibility.Visible) HistoryView.ShowMonitor(s);
         SettingsView.ShowPreviews(s, _mode.Mode == NetMode.Local, _mode.Busy);
         SettingsView.ShowDrives(s.Hardware.AllDrives, _monitor.WantedDisks ?? s.Hardware.Disks.Select(d => d.Letter).ToList());
         Footer.Text = Lang.Tf("tip.net", s.AdapterName.Length > 0 ? s.AdapterName : Lang.T("tip.net_none"))
@@ -347,11 +387,53 @@ public sealed partial class MainWindow : Window
     {
         Home.Visibility = tab == Tab.Home ? Visibility.Visible : Visibility.Collapsed;
         Perf.Visibility = tab == Tab.Perf ? Visibility.Visible : Visibility.Collapsed;
+        HistoryView.Visibility = tab == Tab.History ? Visibility.Visible : Visibility.Collapsed;
         SettingsView.Visibility = tab == Tab.Settings ? Visibility.Visible : Visibility.Collapsed;
         StyleTab(TabHome, tab == Tab.Home);
         StyleTab(TabPerf, tab == Tab.Perf);
+        StyleTab(TabHistory, tab == Tab.History);
         StyleTab(TabSettings, tab == Tab.Settings);
+        if (tab == Tab.History) HistoryView.OnShown();   // what was measured since the last visit is read again
         if (tab == Tab.Settings) RefreshSettings();   // the start with Windows may have been changed from elsewhere
+    }
+
+    /// <summary>The measure of every second goes to the history files (this runs on the thread of the measures).</summary>
+    private void RecordHistory(MonitorSnapshot snapshot)
+    {
+        try
+        {
+            DateTime now = DateTime.Now;
+            _recorder.Record(snapshot, now);
+            _appTotals.SaveIfDue(snapshot.TimeUtc, now);
+        }
+        catch (Exception ex)
+        {
+            // a full disk or a locked file must not stop the program, nor fill the log with one line a second
+            if (_historyErrors++ < 3) AppLog.Error("history", ex);
+        }
+    }
+
+    private void LoadHistory()
+    {
+        var watch = Stopwatch.StartNew();
+        try
+        {
+            DateTime now = DateTime.Now;
+            _history.Load(now);
+            _appTotals.Load(now);
+            AppLog.Info("history: " + _history.Count + " minutes, " + _appTotals.Count + " program lines, read in " + watch.ElapsedMilliseconds + " ms");
+        }
+        catch (Exception ex) { AppLog.Error("history", ex); }
+    }
+
+    private static HistoryRange RangeOf(string name)
+    {
+        return name switch
+        {
+            "hour" or "1h" or "h1" => HistoryRange.Hour,
+            "week" or "7d" or "d7" => HistoryRange.Week,
+            _ => HistoryRange.Day,
+        };
     }
 
     private static void StyleTab(Button tab, bool selected)
@@ -389,9 +471,11 @@ public sealed partial class MainWindow : Window
         Lang.Select(code.Length == 0 ? null : code);
         TabHome.Content = Lang.T("ui.tab_home");
         TabPerf.Content = Lang.T("ui.tab_perf");
+        TabHistory.Content = Lang.T("ui.tab_history");
         TabSettings.Content = Lang.T("ui.tab_settings");
         Home.ApplyTexts();
         Perf.ApplyTexts();
+        HistoryView.ApplyTexts();
         RefreshSettings();
         ApplyBarLayout();   // the labels of the bar are measured when it is built
         _widget.ApplyTexts();   // and the ones of the widget

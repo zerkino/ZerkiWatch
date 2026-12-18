@@ -21,3 +21,6 @@ toast.cut=Internet ist seit {0} Min. getrennt
 toast.main=Haupt: {0}
 toast.hint=Klicken, um ZerkiWatch zu öffnen
 set.alert_test=Warnung ausprobieren
+ui.tab_history=Verlauf
+hist.peak=Spitze {0}
+hist.avg=Ø {0}

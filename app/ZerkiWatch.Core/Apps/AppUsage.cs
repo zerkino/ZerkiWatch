@@ -1,3 +1,4 @@
+using ZerkiWatch.Core.History;
 using ZerkiWatch.Core.Net;
 
 namespace ZerkiWatch.Core.Apps;
@@ -15,6 +16,9 @@ public sealed class AppUsage
 
     public IReadOnlyList<AppRow> Services { get; private set; } = Array.Empty<AppRow>();
 
+    /// <summary>When set, everything that every program moves is also added to the totals of the day (apps.csv, for the ranking of the history).</summary>
+    public AppTotals? Totals { get; set; }
+
     /// <summary>Seconds a row that went quiet stays in the list (shown "--").</summary>
     public double HoldSeconds
     {
@@ -31,6 +35,8 @@ public sealed class AppUsage
     {
         var apps = new Dictionary<string, double>(StringComparer.Ordinal);
         var svcs = new Dictionary<string, double>(StringComparer.Ordinal);
+        AppTotals? totals = Totals;
+        DateTime dayLocal = nowUtc.ToLocalTime().Date;
         foreach (PidBytes row in snapshot.Rows)
         {
             double bytesPerSecond = (row.Rx + row.Tx) / snapshot.Seconds;
@@ -56,6 +62,7 @@ public sealed class AppUsage
                 table = apps;
             }
             table[key] = table.TryGetValue(key, out double old) ? old + mbps : mbps;
+            totals?.Add(dayLocal, ReferenceEquals(table, svcs), key, row.Rx, row.Tx);
         }
         Apps = _apps.Update(apps, nowUtc);
         Services = _services.Update(svcs, nowUtc);
