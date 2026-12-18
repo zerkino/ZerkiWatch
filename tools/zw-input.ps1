@@ -65,6 +65,16 @@ public static class ZwInput {
         mouse_event(LEFTUP, 0, 0, 0, UIntPtr.Zero); Thread.Sleep(200);
     }
 
+    // The wheel alone (a positive number of notches scrolls up, a negative one scrolls down).
+    public static void Wheel(int x, int y, int notches) {
+        MoveTo(x, y); Thread.Sleep(200);
+        for (int i = 0; i < Math.Abs(notches); i++) {
+            mouse_event(WHEEL, 0, 0, unchecked((uint)(notches > 0 ? 120 : -120)), UIntPtr.Zero);
+            Thread.Sleep(50);
+        }
+        Thread.Sleep(300);
+    }
+
     public static void CtrlWheel(int x, int y, int notches) {
         MoveTo(x, y); Thread.Sleep(200);
         keybd_event(0x11, 0, 0, UIntPtr.Zero); Thread.Sleep(100);

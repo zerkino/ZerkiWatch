@@ -26,6 +26,7 @@ on:
       - 'tools/smoke-bar.ps1'
       - 'tools/smoke-widget.ps1'
       - 'tools/smoke-toast.ps1'
+      - 'tools/smoke-history.ps1'
       - 'tools/zw-input.ps1'
       - '.github/workflows/build-app.yml'
 permissions:
@@ -134,6 +135,11 @@ jobs:
         continue-on-error: true
         shell: powershell
         run: powershell -ExecutionPolicy Bypass -File tools\smoke-toast.ps1 -Exe "$PWD\publish\ZerkiWatch.exe"
+      - name: History tab used like a person would (tab, mouse over the curves, buttons, wheel)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File tools\smoke-history.ps1 -Exe "$PWD\publish\ZerkiWatch.exe"
       - name: Zip + SHA256
         shell: powershell
         run: |

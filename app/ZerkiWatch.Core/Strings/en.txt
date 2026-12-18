@@ -24,3 +24,5 @@ set.alert_test=Try the alert
 ui.tab_history=History
 hist.peak=peak {0}
 hist.avg=avg {0}
+hist.yesterday=Yesterday
+hist.avg7=Average of the previous 7 days

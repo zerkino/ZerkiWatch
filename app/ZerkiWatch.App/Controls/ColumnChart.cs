@@ -46,11 +46,13 @@ internal sealed class ColumnCell : Grid
     private readonly Border _top = new();
     private readonly Border _bottom = new();
     private readonly TextBlock _caption = new();
+    private readonly TextBlock _tip = new();   // the text of the little window: changed in place, so that it can stay open while the numbers move
     private double _fraction;
     private double _sentShare;
 
     public ColumnCell()
     {
+        ToolTipService.SetToolTip(this, _tip);
         Background = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0));   // see-through, but the mouse is seen
         CornerRadius = new CornerRadius(8);
         Padding = new Thickness(2, 4, 2, 4);
@@ -100,7 +102,7 @@ internal sealed class ColumnCell : Grid
         _top.Background = Palette.Brush("ZwUl");
         _bottom.Background = Palette.Brush("ZwDl");
         _stack.Opacity = bright ? 1.0 : 0.7;
-        ToolTipService.SetToolTip(this, item.Tip);
+        _tip.Text = item.Tip;
         _fraction = fraction;
         _sentShare = total > 0 ? item.Tx / total : 0;
         Apply();
@@ -126,6 +128,7 @@ internal sealed class ColumnCell : Grid
 public sealed class ColumnChart : Grid
 {
     private readonly TextBlock _empty = new();
+    private readonly List<ColumnCell> _cells = new();
 
     public ColumnChart()
     {
@@ -139,26 +142,40 @@ public sealed class ColumnChart : Grid
         _empty.IsHitTestVisible = false;
     }
 
+    /// <summary>
+    /// Shows the columns. With the same number of columns as before the same cells are kept and only their numbers change,
+    /// so the little window of the mouse does not disappear when the totals move (this is called every few seconds).
+    /// </summary>
     public void Set(IReadOnlyList<ColumnItem> items, string emptyText)
     {
-        Children.Clear();
-        ColumnDefinitions.Clear();
         double max = 0;
         foreach (ColumnItem item in items) max = Math.Max(max, item.Rx + item.Tx);
-        for (int i = 0; i < items.Count; i++)
+        if (_cells.Count != items.Count)
         {
-            ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var cell = new ColumnCell();
-            SetColumn(cell, i);
-            cell.Set(items[i], max > 0 ? (items[i].Rx + items[i].Tx) / max : 0);
-            Children.Add(cell);
+            Children.Clear();
+            ColumnDefinitions.Clear();
+            _cells.Clear();
+            for (int i = 0; i < items.Count; i++)
+            {
+                ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                var cell = new ColumnCell();
+                SetColumn(cell, i);
+                Children.Add(cell);
+                _cells.Add(cell);
+            }
         }
+        for (int i = 0; i < items.Count; i++) _cells[i].Set(items[i], max > 0 ? (items[i].Rx + items[i].Tx) / max : 0);
+
         if (max <= 0 && items.Count > 0)
         {
             _empty.Text = emptyText;
             SetColumn(_empty, 0);
             SetColumnSpan(_empty, items.Count);
-            Children.Add(_empty);
+            if (!Children.Contains(_empty)) Children.Add(_empty);
+        }
+        else if (Children.Contains(_empty))
+        {
+            Children.Remove(_empty);
         }
     }
 }

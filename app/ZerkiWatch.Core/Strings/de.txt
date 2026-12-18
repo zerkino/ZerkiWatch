@@ -24,3 +24,5 @@ set.alert_test=Warnung ausprobieren
 ui.tab_history=Verlauf
 hist.peak=Spitze {0}
 hist.avg=Ø {0}
+hist.yesterday=Gestern
+hist.avg7=Ø der 7 Tage davor

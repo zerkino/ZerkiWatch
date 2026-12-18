@@ -24,3 +24,5 @@ set.alert_test=Testar o alerta
 ui.tab_history=Histórico
 hist.peak=pico {0}
 hist.avg=méd. {0}
+hist.yesterday=Ontem
+hist.avg7=Média dos 7 dias anteriores

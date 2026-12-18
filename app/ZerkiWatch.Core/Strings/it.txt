@@ -24,3 +24,5 @@ set.alert_test=Prova l'avviso
 ui.tab_history=Cronologia
 hist.peak=picco {0}
 hist.avg=media {0}
+hist.yesterday=Ieri
+hist.avg7=Media dei 7 giorni precedenti

@@ -36,6 +36,10 @@ public sealed class HistoryPage : UserControl
     private readonly TextBlock _todayRx = new();
     private readonly TextBlock _todayTxName = new();
     private readonly TextBlock _todayTx = new();
+    private readonly TextBlock _yesterdayName = new();
+    private readonly TextBlock _yesterday = new();
+    private readonly TextBlock _averageName = new();
+    private readonly TextBlock _average = new();
     private readonly Grid _ratioBar = new();
     private readonly ColumnDefinition _ratioRx = new();
     private readonly ColumnDefinition _ratioTx = new();
@@ -172,6 +176,11 @@ public sealed class HistoryPage : UserControl
         ratio.Children.Add(rxBar);
         ratio.Children.Add(txBar);
         stack.Children.Add(ratio);
+
+        // to compare: yesterday, and what a day usually is (the seven days before today)
+        stack.Children.Add(new Border { Height = 1, Background = Palette.Brush("ZwBorder"), Margin = new Thickness(0, 12, 0, 6) });
+        stack.Children.Add(Pair(_yesterdayName, _yesterday, "ZwMuted"));
+        stack.Children.Add(Pair(_averageName, _average, "ZwMuted"));
         return stack;
     }
 
@@ -181,6 +190,8 @@ public sealed class HistoryPage : UserControl
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         name.FontSize = 13;
+        name.TextWrapping = TextWrapping.NoWrap;
+        name.TextTrimming = TextTrimming.CharacterEllipsis;
         name.Foreground = Palette.Brush(color);
         value.FontSize = 13;
         value.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
@@ -301,6 +312,8 @@ public sealed class HistoryPage : UserControl
         _todayTitle.Text = Lang.T("hist.today_caps");
         _todayRxName.Text = "\u2193  " + Lang.T("hist.received");
         _todayTxName.Text = "\u2191  " + Lang.T("hist.sent");
+        _yesterdayName.Text = Lang.T("hist.yesterday");
+        _averageName.Text = Lang.T("hist.avg7");
         _weekTitle.Text = Lang.T("hist.last7");
         _monthTitle.Text = Lang.T("hist.bymonth");
         _topTitle.Text = Lang.T("hist.top");
@@ -335,7 +348,11 @@ public sealed class HistoryPage : UserControl
             RefreshCharts();
         }
         _ticks++;
-        if (_ticks % 5 == 0) RefreshTop();
+        if (_ticks % 5 == 0)
+        {
+            RefreshTop();
+            RefreshBars(DateTime.Now);   // the column of today keeps up with the total of today
+        }
     }
 
     private void RefreshAll()
@@ -348,7 +365,8 @@ public sealed class HistoryPage : UserControl
     private void RefreshToday()
     {
         if (_store == null) return;
-        Bytes today = _store.DayBytes(DateTime.Now.Date);
+        DateTime day = DateTime.Now.Date;
+        Bytes today = _store.DayBytes(day);
         _todayTotal.Text = Fmt.Bytes(today.Total);
         _todayRx.Text = Fmt.Bytes(today.Rx);
         _todayTx.Text = Fmt.Bytes(today.Tx);
@@ -356,6 +374,19 @@ public sealed class HistoryPage : UserControl
         _ratioRx.Width = new GridLength(Math.Max(0.001, today.Rx / total), GridUnitType.Star);
         _ratioTx.Width = new GridLength(Math.Max(0.001, today.Tx / total), GridUnitType.Star);
         _ratioBar.Opacity = today.Total > 0 ? 1.0 : 0.0;   // nothing measured yet: no bar rather than a half-and-half one
+
+        double before = _store.DayBytes(day.AddDays(-1)).Total;
+        _yesterday.Text = before > 0 ? Fmt.Bytes(before) : "--";
+        double sum = 0;
+        int counted = 0;
+        for (int back = 1; back <= 7; back++)
+        {
+            double part = _store.DayBytes(day.AddDays(-back)).Total;
+            if (part <= 0) continue;   // a day without any measure (the PC was off) does not pull the average down
+            sum += part;
+            counted++;
+        }
+        _average.Text = counted > 0 ? Fmt.Bytes(sum / counted) : "--";
     }
 
     private void RefreshTop()

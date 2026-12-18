@@ -67,6 +67,7 @@ public sealed partial class MainWindow : Window
         WidgetNormal,
         WidgetBig,
         WidgetReset,
+        History,
         LangBase = 100,
         BarItemBase = 200,
     }
@@ -511,6 +512,7 @@ public sealed partial class MainWindow : Window
             new() { Text = Lang.T("menu.bar"), Children = BuildBarItems() },
             new() { Text = Lang.T("menu.widget_menu"), Children = BuildWidgetItems() },
             new() { Text = Lang.T("menu.language"), Children = languages },
+            new() { Id = (int)Cmd.History, Text = Lang.T("menu.history") },
             new() { Id = (int)Cmd.Settings, Text = Lang.T("menu.settings") },
             new() { Id = (int)Cmd.Autostart, Text = Lang.T("menu.auto"), Checked = AutostartOn() },
             new() { Id = (int)Cmd.OpenLog, Text = Lang.T("menu.log") },
@@ -585,6 +587,7 @@ public sealed partial class MainWindow : Window
         menu.AddRange(BuildBarItems());
         menu.Add(new TrayMenuItem { Text = Lang.T("menu.widget_menu"), Children = BuildWidgetItems() });
         menu.Add(TrayMenuItem.Line());
+        menu.Add(new TrayMenuItem { Id = (int)Cmd.History, Text = Lang.T("menu.history") });
         menu.Add(new TrayMenuItem { Id = (int)Cmd.Settings, Text = Lang.T("menu.settings") });
         menu.Add(new TrayMenuItem { Id = (int)Cmd.Quit, Text = Lang.T("menu.quit") });
         return menu;
@@ -629,6 +632,10 @@ public sealed partial class MainWindow : Window
             case Cmd.CutTomorrow: _ = _mode.StartTimedCutAsync(TimedCutKind.TomorrowAt7); break;
             case Cmd.CutCancel: _ = _mode.StartTimedCutAsync(TimedCutKind.Cancel); break;
             case Cmd.LangAuto: SetLanguage(""); break;
+            case Cmd.History:
+                ShowMain();
+                ShowTab(Tab.History);
+                break;
             case Cmd.Settings:
                 ShowMain();
                 ShowTab(Tab.Settings);
