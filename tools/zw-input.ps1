@@ -66,7 +66,8 @@ public static class ZwInput {
     }
 
     // The wheel alone (a positive number of notches scrolls up, a negative one scrolls down).
-    public static void Wheel(int x, int y, int notches) {
+    // Not called "Wheel": PowerShell finds members without looking at the case and would take the constant WHEEL.
+    public static void ScrollBy(int x, int y, int notches) {
         MoveTo(x, y); Thread.Sleep(200);
         for (int i = 0; i < Math.Abs(notches); i++) {
             mouse_event(WHEEL, 0, 0, unchecked((uint)(notches > 0 ? 120 : -120)), UIntPtr.Zero);

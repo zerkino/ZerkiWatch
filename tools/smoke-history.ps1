@@ -174,7 +174,7 @@ Write-Host '=== wheel ==='
 $top30 = @(Get-Buttons $win '30 jours')
 Check ($top30.Count -ge 1) 'the ranking is part of the page'
 if ($top30.Count -ge 1) { Write-Host ('ranking button before the wheel: ' + $top30[0].Current.BoundingRectangle) }
-[ZwInput]::Wheel($hx, $hy, -45)
+[ZwInput]::ScrollBy($hx, $hy, -45)
 Start-Sleep -Seconds 2
 $top30 = @(Get-Buttons $win '30 jours')
 if ($top30.Count -ge 1) {
