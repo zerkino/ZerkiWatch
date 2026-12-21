@@ -58,6 +58,9 @@ public sealed record NetTests(bool Internet, bool Box);
 
 public enum TimedCutKind { Cancel, Minutes15, Minutes30, Minutes60, TomorrowAt7 }
 
+/// <summary>How a quick change of the big switch ended (see <see cref="ModeController.SwitchAsync"/>).</summary>
+public enum SwitchOutcome { Done, Busy, Failed }
+
 /// <summary>
 /// The state of the big switch: Internet on or cut, a change in progress, the result of the last tests, the automatic return time.
 /// Port of Start-NetJob, Update-Ui, Start-TimedCut and Check-TimedCut of the PowerShell version (same files: mode.txt and cut-until.txt).
@@ -198,9 +201,29 @@ public sealed class ModeController
     public Task ToggleAsync() => SetAsync(Mode == NetMode.Local ? NetMode.Internet : NetMode.Local);
 
     /// <summary>Cuts or restores Internet, then runs the two tests. Does nothing when a change is already running.</summary>
-    public async Task SetAsync(NetMode target)
+    public Task SetAsync(NetMode target) => SetCoreAsync(target, null);
+
+    /// <summary>
+    /// Like <see cref="SetAsync"/>, but the answer comes as soon as the firewall is changed (the two tests go on by themselves afterwards):
+    /// the iPhone wants its answer quickly. <see cref="SwitchOutcome.Busy"/> when another change or test is running.
+    /// </summary>
+    public async Task<SwitchOutcome> SwitchAsync(NetMode target)
     {
-        if (!await _gate.WaitAsync(0).ConfigureAwait(false)) return;
+        var switched = new TaskCompletionSource<SwitchOutcome>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task running = SetCoreAsync(target, switched);
+        SwitchOutcome outcome = await switched.Task.ConfigureAwait(false);
+        // what remains (the tests) is not waited for, but a failure must not go unnoticed
+        _ = running.ContinueWith(t => AppLog.Error("switch tests", t.Exception), TaskContinuationOptions.OnlyOnFaulted);
+        return outcome;
+    }
+
+    private async Task SetCoreAsync(NetMode target, TaskCompletionSource<SwitchOutcome>? switched)
+    {
+        if (!await _gate.WaitAsync(0).ConfigureAwait(false))
+        {
+            switched?.TrySetResult(SwitchOutcome.Busy);
+            return;
+        }
         try
         {
             Busy = true;
@@ -210,6 +233,7 @@ public sealed class ModeController
             Raise();
             bool ok = await SwitchCoreAsync(target).ConfigureAwait(false);
             Switching = false;
+            switched?.TrySetResult(ok ? SwitchOutcome.Done : SwitchOutcome.Failed);
             if (ok) await RunTestsCoreAsync().ConfigureAwait(false);
         }
         finally
@@ -218,6 +242,7 @@ public sealed class ModeController
             Busy = false;
             _gate.Release();
             Raise();
+            switched?.TrySetResult(SwitchOutcome.Failed);
         }
     }
 
@@ -268,8 +293,11 @@ public sealed class ModeController
         }
     }
 
-    /// <summary>Cuts Internet (when it is not cut yet) and remembers when it comes back. Returns false when a change is already running.</summary>
-    public async Task<bool> StartTimedCutAsync(TimedCutKind kind)
+    /// <summary>
+    /// Cuts Internet (when it is not cut yet) and remembers when it comes back. Returns false when a change is already running.
+    /// With <paramref name="quick"/> the answer does not wait for the two tests (the iPhone).
+    /// </summary>
+    public async Task<bool> StartTimedCutAsync(TimedCutKind kind, bool quick = false)
     {
         if (kind == TimedCutKind.Cancel)
         {
@@ -288,7 +316,14 @@ public sealed class ModeController
         };
         if (Mode != NetMode.Local)
         {
-            await SetAsync(NetMode.Local).ConfigureAwait(false);
+            if (quick)
+            {
+                if (await SwitchAsync(NetMode.Local).ConfigureAwait(false) != SwitchOutcome.Done) return false;
+            }
+            else
+            {
+                await SetAsync(NetMode.Local).ConfigureAwait(false);
+            }
             if (Mode != NetMode.Local) return false;
         }
         CutUntilUtc = until;

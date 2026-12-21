@@ -21,6 +21,8 @@
     <EmbeddedResource Include="..\..\lang\*.txt" LogicalName="lang.%(Filename)%(Extension)" />
     <!-- Texts that only the C# version uses (same format, added on top of the files above) -->
     <EmbeddedResource Include="Strings\*.txt" LogicalName="strings.%(Filename)%(Extension)" />
+    <!-- The web page of the iPhone remote, its icons and its manifest -->
+    <EmbeddedResource Include="Remote\Assets\*" LogicalName="remote.%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

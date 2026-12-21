@@ -1,0 +1,933 @@
+<!doctype html>
+<html lang="__LANG__">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ZerkiWatch">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#111216">
+<meta name="color-scheme" content="dark light">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="icon" type="image/png" href="/icon-180.png">
+<title>ZerkiWatch</title>
+<style>
+:root,html[data-theme=dark]{--bg:#111216;--card:#191b21;--card2:#20232b;--bd:#2c2f38;--tx:#eef0f4;--mu:#8c929e;--gn:#4ade80;--rd:#ff6358;--am:#fbbf24;--dl:#38bdf8;--ul:#f4c45a;--cpu:#4ade80;--ram:#2dd4bf;--gpu:#f472b6;--dsk:#94a3b8;--trk:#252831;--on:#04202d}
+@media (prefers-color-scheme:light){:root:not([data-theme=dark]){--bg:#f3f5f9;--card:#ffffff;--card2:#eef1f6;--bd:#dde2ea;--tx:#14171d;--mu:#667085;--gn:#16a34a;--rd:#e5483c;--am:#b45309;--dl:#0284c7;--ul:#b7791f;--cpu:#16a34a;--ram:#0d9488;--gpu:#db2777;--dsk:#64748b;--trk:#e3e8f0;--on:#ffffff}}
+html[data-theme=light]{--bg:#f3f5f9;--card:#ffffff;--card2:#eef1f6;--bd:#dde2ea;--tx:#14171d;--mu:#667085;--gn:#16a34a;--rd:#e5483c;--am:#b45309;--dl:#0284c7;--ul:#b7791f;--cpu:#16a34a;--ram:#0d9488;--gpu:#db2777;--dsk:#64748b;--trk:#e3e8f0;--on:#ffffff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%;min-height:100vh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+[hidden]{display:none!important}
+#app{max-width:560px;margin:0 auto;padding:14px 16px 48px}
+.top{display:flex;align-items:center;justify-content:space-between;margin:2px 2px 12px}
+.brand{font-size:12px;letter-spacing:.18em;font-weight:700;color:var(--mu)}
+.pc{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--mu);max-width:58%}
+.pc .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--mu);flex:none}
+.dot.ok{background:var(--gn);box-shadow:0 0 0 3px rgba(74,222,128,.2)}
+.dot.bad{background:var(--rd);box-shadow:0 0 0 3px rgba(255,99,88,.2)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:14px 16px;margin:0 0 12px}
+.ct{font-size:11px;font-weight:700;letter-spacing:.12em;color:var(--mu);margin:0 0 10px}
+.banner{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:12px;background:rgba(255,99,88,.12);border:1px solid rgba(255,99,88,.4);font-size:14px;margin:0 0 12px}
+.banner.warn{background:rgba(251,191,36,.12);border-color:rgba(251,191,36,.45)}
+.hero{text-align:center;padding:6px 0 16px}
+.sw{position:relative;width:216px;height:104px;border-radius:52px;background:var(--trk);border:1px solid var(--bd);transition:background .25s;box-shadow:inset 0 2px 8px rgba(0,0,0,.25)}
+.sw::after{content:"";position:absolute;top:7px;left:7px;width:88px;height:88px;border-radius:50%;background:#fff;box-shadow:0 4px 14px rgba(0,0,0,.35);transition:transform .25s}
+.sw.on{background:linear-gradient(135deg,#1f9d57,#4ade80)}
+.sw.on::after{transform:translateX(112px)}
+.sw.off{background:linear-gradient(135deg,#d6453b,#ff6358)}
+.sw.busy{opacity:.55}
+.sw .lab{position:absolute;top:50%;transform:translateY(-50%);font-size:16px;font-weight:800;letter-spacing:.08em;color:#fff}
+.sw.on .lab{left:28px}
+.sw.off .lab{right:24px}
+.st{font-size:22px;font-weight:800;letter-spacing:.04em;margin-top:16px}
+.st.on{color:var(--gn)}
+.st.off{color:var(--rd)}
+.sub{color:var(--mu);font-size:14px;margin:4px 12px 0}
+.chk{font-size:14px;margin:10px 8px 0;min-height:20px}
+.t-good{color:var(--gn)}
+.t-warn{color:var(--am)}
+.t-bad{color:var(--rd)}
+.t-muted{color:var(--mu)}
+.msg{color:var(--am);font-size:14px;min-height:20px;margin-top:6px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;min-height:46px;border-radius:12px;background:var(--card2);border:1px solid var(--bd);font-size:15px;font-weight:600;padding:8px 12px;text-align:center}
+.btn:active{filter:brightness(1.25)}
+.btn[disabled]{opacity:.45}
+.btn.danger{color:var(--rd)}
+.btn.main{background:var(--dl);color:var(--on);border-color:transparent}
+.btn.small{min-height:36px;padding:4px 14px;font-size:14px}
+.live{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lbl{font-size:12px;color:var(--mu);display:flex;align-items:center;gap:6px;margin-bottom:2px}
+.big{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+.unit{font-size:13px;color:var(--mu);font-weight:600;margin-left:4px}
+.cdl{color:var(--dl)}
+.cul{color:var(--ul)}
+canvas.spark{width:100%;height:64px;display:block;margin-top:10px}
+.ct.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.chip{font-size:11px;letter-spacing:0;color:var(--mu);border:1px solid var(--bd);border-radius:20px;padding:1px 9px;white-space:nowrap;font-weight:600}
+.rings{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.ring{position:relative;width:84px;height:84px;margin:0 auto}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .pv{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:19px;font-variant-numeric:tabular-nums}
+.rl{font-size:12px;font-weight:700;letter-spacing:.08em;margin-top:6px}
+.rs{font-size:11px;color:var(--mu);min-height:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rows .row{display:grid;grid-template-columns:1fr auto;gap:3px 10px;align-items:center;padding:8px 0;border-top:1px solid var(--bd)}
+.rows .row:first-child{border-top:0;padding-top:0}
+.row .nm{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .vl{font-size:13px;color:var(--mu);font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{grid-column:1/3;height:6px;border-radius:3px;background:var(--trk);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:3px;background:var(--dl);min-width:2px}
+.none{color:var(--mu);font-size:14px;padding:4px 0}
+.pills{display:flex;gap:6px;margin:0 0 12px}
+.pill{flex:1;min-height:34px;border-radius:10px;font-size:13px;font-weight:700;color:var(--mu);background:var(--card2);border:1px solid var(--bd)}
+.pill.on{color:var(--tx);background:var(--trk);border-color:var(--mu)}
+.chart{position:relative;margin-bottom:6px}
+canvas.ch{width:100%;height:150px;display:block;touch-action:pan-y}
+.tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:5px 8px;font-size:12px;white-space:nowrap;transform:translate(-50%,-110%);z-index:2;line-height:1.3}
+.axis{display:flex;justify-content:space-between;font-size:11px;color:var(--mu);margin-top:4px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mu);margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.sum{font-size:12px;color:var(--mu);margin-top:4px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.two .v{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+.cols{display:flex;align-items:flex-end;gap:6px;height:124px;margin-top:6px}
+.col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
+.col .v{font-size:10px;color:var(--mu);margin-bottom:3px;white-space:nowrap}
+.col .b{width:100%;display:flex;flex-direction:column;justify-content:flex-end;border-radius:6px 6px 3px 3px;overflow:hidden;min-height:2px}
+.col .b .t{background:var(--ul);min-height:0}
+.col .b .r{background:var(--dl);min-height:0}
+.cl{display:flex;gap:6px;font-size:11px;color:var(--mu);margin-top:4px}
+.cl span{flex:1;text-align:center;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.sep{height:1px;background:var(--bd);margin:14px 0}
+.list .btn{justify-content:flex-start;margin-bottom:8px;width:100%}
+.list .btn:last-child{margin-bottom:0}
+.foot{text-align:center;font-size:12px;color:var(--mu);margin:18px 0 0}
+.foot a{color:var(--mu);text-decoration:underline}
+.sheet{position:fixed;left:0;right:0;top:0;bottom:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sheet .box{width:100%;max-width:560px;background:var(--card);border-radius:20px 20px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom));border:1px solid var(--bd)}
+.sheet p{margin:0 0 16px;font-size:16px}
+.login{padding:36px 4px;text-align:center}
+.login img{border-radius:20px}
+.login h1{font-size:22px;margin:18px 0 6px}
+.login p{color:var(--mu);font-size:14px;margin:0 0 18px}
+.login input{width:100%;font-size:28px;text-align:center;letter-spacing:.3em;padding:14px;border-radius:14px;border:1px solid var(--bd);background:var(--card);color:var(--tx);outline:0}
+.login input:focus{border-color:var(--dl)}
+.login .btn{margin-top:12px;width:100%;font-size:17px}
+.err{color:var(--rd);font-size:14px;min-height:20px;margin-top:10px}
+.lnk{color:var(--mu);font-size:13px;text-decoration:underline;margin-top:14px;display:inline-block}
+.hint{display:flex;align-items:center;gap:12px;font-size:14px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="top">
+    <div class="brand">ZERKIWATCH</div>
+    <div class="pc"><i id="dot" class="dot"></i><span class="n" id="pcn"></span></div>
+  </div>
+
+  <section id="login" class="login" hidden>
+    <img src="/icon-180.png" width="84" height="84" alt="">
+    <h1 data-t="p.changepw"></h1>
+    <p data-t="p.pw_hint"></p>
+    <input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" maxlength="64">
+    <div class="err" id="loginerr" role="alert"></div>
+    <button class="btn main" id="pingo" data-t="p.pw_go"></button>
+    <a class="lnk" id="pinkb" href="#" data-t="p.pw_keyboard"></a>
+  </section>
+
+  <section id="main" hidden>
+    <div id="off" class="banner" hidden><span data-t="p.unreach2"></span></div>
+
+    <div class="hero">
+      <button id="sw" class="sw on" type="button" aria-pressed="true" aria-label="Internet"><span class="lab" id="swl">ON</span></button>
+      <div id="st" class="st on"></div>
+      <div id="sub" class="sub"></div>
+      <div id="chk" class="chk" role="status"></div>
+      <div id="msg" class="msg" role="status"></div>
+    </div>
+
+    <div class="card">
+      <div class="ct" data-t="p.cut_title"></div>
+      <div id="cutbtns" class="grid2">
+        <button class="btn" type="button" data-m="15" data-t="p.cut_15"></button>
+        <button class="btn" type="button" data-m="30" data-t="p.cut_30"></button>
+        <button class="btn" type="button" data-m="60" data-t="p.cut_60"></button>
+        <button class="btn" type="button" data-m="tomorrow" data-t="p.cut_tomorrow"></button>
+      </div>
+      <div id="cutban" class="banner warn" style="margin:0" hidden>
+        <span id="cuttxt"></span>
+        <button class="btn small" type="button" data-m="cancel" data-t="p.cut_keep"></button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="ct row"><span data-t="p.live"></span><span class="chip" id="link"></span></div>
+      <div class="live">
+        <div><div class="lbl"><span class="cdl">&#8595;</span><span data-t="p.recv"></span></div><div class="big cdl"><span id="dl">0</span><span class="unit">Mbps</span></div></div>
+        <div><div class="lbl"><span class="cul">&#8593;</span><span data-t="p.send"></span></div><div class="big cul"><span id="ul">0</span><span class="unit">Mbps</span></div></div>
+      </div>
+      <canvas id="spark" class="spark"></canvas>
+    </div>
+
+    <div class="card">
+      <div class="ct" data-t="p.perf"></div>
+      <div class="rings">
+        <div><div class="ring"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="35" fill="none" stroke="var(--trk)" stroke-width="9"/><circle id="rg-cpu" cx="42" cy="42" r="35" fill="none" stroke="var(--cpu)" stroke-width="9" stroke-linecap="round" stroke-dasharray="219.9" stroke-dashoffset="219.9"/></svg><div class="pv" id="pv-cpu">0</div></div><div class="rl" style="color:var(--cpu)">CPU</div><div class="rs" id="rs-cpu">&nbsp;</div></div>
+        <div><div class="ring"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="35" fill="none" stroke="var(--trk)" stroke-width="9"/><circle id="rg-ram" cx="42" cy="42" r="35" fill="none" stroke="var(--ram)" stroke-width="9" stroke-linecap="round" stroke-dasharray="219.9" stroke-dashoffset="219.9"/></svg><div class="pv" id="pv-ram">0</div></div><div class="rl" style="color:var(--ram)">RAM</div><div class="rs" id="rs-ram">&nbsp;</div></div>
+        <div><div class="ring"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="35" fill="none" stroke="var(--trk)" stroke-width="9"/><circle id="rg-gpu" cx="42" cy="42" r="35" fill="none" stroke="var(--gpu)" stroke-width="9" stroke-linecap="round" stroke-dasharray="219.9" stroke-dashoffset="219.9"/></svg><div class="pv" id="pv-gpu">0</div></div><div class="rl" style="color:var(--gpu)">GPU</div><div class="rs" id="rs-gpu">&nbsp;</div></div>
+      </div>
+    </div>
+
+    <div class="card" id="diskcard" hidden>
+      <div class="ct" data-t="p.disks"></div>
+      <div class="rows" id="disks"></div>
+    </div>
+
+    <div class="card">
+      <div class="ct" data-t="p.apps"></div>
+      <div class="rows" id="apps"></div>
+    </div>
+
+    <div class="card">
+      <div class="ct" data-t="p.services"></div>
+      <div class="rows" id="svc"></div>
+    </div>
+
+    <div class="card">
+      <div class="ct" data-t="p.history"></div>
+      <div class="pills" id="hpills">
+        <button class="pill on" type="button" data-r="1h" data-t="p.h1"></button>
+        <button class="pill" type="button" data-r="24h" data-t="p.h24"></button>
+        <button class="pill" type="button" data-r="7d" data-t="p.d7"></button>
+      </div>
+      <div class="lbl"><span data-t="p.speed_mbps"></span></div>
+      <div class="chart"><canvas id="ch-speed" class="ch"></canvas><div id="tip-speed" class="tip" hidden></div></div>
+      <div class="axis"><span id="ax1"></span><span id="ax2"></span><span id="ax3"></span></div>
+      <div class="legend"><span><i style="background:var(--dl)"></i><span data-t="p.recv"></span></span><span><i style="background:var(--ul)"></i><span data-t="p.send"></span></span></div>
+      <div class="sum" id="sum"></div>
+      <div class="sep"></div>
+      <div class="lbl"><span data-t="p.perf_pct"></span></div>
+      <div class="chart"><canvas id="ch-perf" class="ch"></canvas><div id="tip-perf" class="tip" hidden></div></div>
+      <div class="legend"><span><i style="background:var(--cpu)"></i>CPU</span><span><i style="background:var(--ram)"></i>RAM</span><span id="lg-gpu"><i style="background:var(--gpu)"></i>GPU</span></div>
+    </div>
+
+    <div class="card">
+      <div class="ct" data-t="p.usage"></div>
+      <div class="two">
+        <div><div class="lbl"><span class="cdl">&#8595;</span><span data-t="p.today_rx"></span></div><div class="v cdl" id="trx">-</div></div>
+        <div><div class="lbl"><span class="cul">&#8593;</span><span data-t="p.today_tx"></span></div><div class="v cul" id="ttx">-</div></div>
+      </div>
+      <div class="lbl"><span data-t="p.last7"></span></div>
+      <div class="cols" id="days"></div>
+      <div class="cl" id="dayl"></div>
+      <div class="sep"></div>
+      <div class="lbl"><span data-t="p.bymonth"></span></div>
+      <div class="cols" id="months"></div>
+      <div class="cl" id="monl"></div>
+      <div class="legend"><span><i style="background:var(--dl)"></i><span data-t="p.recv"></span></span><span><i style="background:var(--ul)"></i><span data-t="p.send"></span></span></div>
+    </div>
+
+    <div class="card">
+      <div class="ct" data-t="p.top"></div>
+      <div class="pills" id="tpills">
+        <button class="pill on" type="button" data-r="d1" data-t="p.today"></button>
+        <button class="pill" type="button" data-r="d7" data-t="p.d7"></button>
+        <button class="pill" type="button" data-r="d30" data-t="p.d30"></button>
+      </div>
+      <div class="rows" id="top"></div>
+      <div class="legend"><span><i style="background:var(--dl)"></i><span data-t="p.legend_app"></span></span><span><i style="background:var(--dsk)"></i><span data-t="p.legend_svc"></span></span></div>
+    </div>
+
+    <div class="card">
+      <div class="ct" data-t="p.power"></div>
+      <div id="pwban" class="banner warn" hidden><span id="pwtxt"></span><button class="btn small" type="button" id="pwcancel" data-t="p.cancel"></button></div>
+      <div class="list">
+        <button class="btn" type="button" data-p="lock" data-t="p.lock"></button>
+        <button class="btn" type="button" data-p="screen" data-t="p.screen"></button>
+        <button class="btn" type="button" data-p="sleep" data-t="p.sleep"></button>
+        <button class="btn danger" type="button" data-p="restart" data-t="p.restart"></button>
+        <button class="btn danger" type="button" data-p="shutdown" data-t="p.shutdown"></button>
+      </div>
+    </div>
+
+    <div id="hint" class="card hint" hidden><span data-t="p.addhome" style="flex:1"></span><button class="btn small" type="button" id="hintx">OK</button></div>
+
+    <div class="foot"><span id="ver"></span> &middot; <span id="upd"></span> &middot; <a id="chg" href="#" data-t="p.pw_change"></a></div>
+  </section>
+</div>
+
+<div id="sheet" class="sheet" hidden>
+  <div class="box">
+    <p id="sheetq"></p>
+    <div class="grid2">
+      <button class="btn" type="button" id="sheetno" data-t="p.cancel"></button>
+      <button class="btn danger" type="button" id="sheetyes" data-t="p.confirm"></button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var LG = /*LANGJSON*/{};
+  var LANG = LG['p.lang'] || 'en';
+  var KEY = 'zwpin';
+  var pin = '';
+  var offset = 0;
+  var failures = 0;
+  var inflight = false;
+  var timer = null;
+  var busy = false;
+  var last = null;
+  var hist = null;
+  var histRange = '1h';
+  var topRange = 'd1';
+  var hov = { speed: -1, perf: -1 };
+  var hideTimers = {};
+  var msgTimer = null;
+
+  function $(id) { return document.getElementById(id); }
+  function T(key, args) {
+    var s = LG[key];
+    if (s == null) s = key;
+    if (args) for (var i = 0; i < args.length; i++) s = s.split('{' + i + '}').join(String(args[i]));
+    return s;
+  }
+  function nf(v, d) {
+    try { return Number(v).toLocaleString(LANG, { minimumFractionDigits: d, maximumFractionDigits: d }); }
+    catch (e) { return Number(v).toFixed(d); }
+  }
+  function keep(k, v) {
+    try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {}
+  }
+  function recall(k) {
+    try { return localStorage.getItem(k) || ''; } catch (e) { return ''; }
+  }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+  function rgba(hex, a) {
+    var h = hex.replace('#', '');
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    if (h.length !== 6) return hex;
+    return 'rgba(' + parseInt(h.substr(0, 2), 16) + ',' + parseInt(h.substr(2, 2), 16) + ',' + parseInt(h.substr(4, 2), 16) + ',' + a + ')';
+  }
+  function fmtBytes(b) {
+    if (b < 1048576) return nf(b / 1024, 0) + ' ' + T('p.unit_k');
+    if (b < 1073741824) return nf(b / 1048576, 1) + ' ' + T('p.unit_m');
+    if (b < 1099511627776) return nf(b / 1073741824, 2) + ' ' + T('p.unit_g');
+    return nf(b / 1099511627776, 2) + ' ' + T('p.unit_t');
+  }
+  function fmtShort(b) {
+    if (b < 1048576) return nf(b / 1024, 0) + ' ' + T('p.unit_k');
+    if (b < 1073741824) return nf(b / 1048576, 0) + ' ' + T('p.unit_m');
+    if (b < 1099511627776) return nf(b / 1073741824, b < 10737418240 ? 1 : 0) + ' ' + T('p.unit_g');
+    return nf(b / 1099511627776, 1) + ' ' + T('p.unit_t');
+  }
+  function dfmt(opts) { try { return new Intl.DateTimeFormat(LANG, opts); } catch (e) { return null; } }
+  var fDay = dfmt({ weekday: 'short' });
+  var fMonth = dfmt({ month: 'short' });
+  var fHM = dfmt({ hour: '2-digit', minute: '2-digit' });
+  var fDHM = dfmt({ weekday: 'short', hour: '2-digit', minute: '2-digit' });
+  function fmt(f, d) { return f ? f.format(d) : d.toLocaleString(); }
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  function applyTexts() {
+    var list = document.querySelectorAll('[data-t]');
+    for (var i = 0; i < list.length; i++) list[i].textContent = T(list[i].getAttribute('data-t')).replace(/ (\S{1,2})$/, '\u00a0$1');
+    document.title = 'ZerkiWatch';
+  }
+
+  // ---- talking to the PC
+
+  function api(path, method) {
+    return fetch(path, { method: method || 'GET', headers: { 'X-Pin': pin }, cache: 'no-store' }).then(function (r) {
+      return r.text().then(function (t) {
+        var j = null;
+        try { j = JSON.parse(t); } catch (e) {}
+        return { status: r.status, json: j, text: t };
+      });
+    });
+  }
+
+  function say(text, ms) {
+    var m = $('msg');
+    m.textContent = text || '';
+    clearTimeout(msgTimer);
+    if (text && ms) msgTimer = setTimeout(function () { m.textContent = ''; }, ms);
+  }
+
+  function setOnline(ok) {
+    $('dot').className = 'dot ' + (ok ? 'ok' : 'bad');
+    $('off').hidden = ok;
+  }
+
+  function showLogin(error) {
+    clearTimeout(timer);
+    $('main').hidden = true;
+    $('login').hidden = false;
+    $('loginerr').textContent = error || '';
+    $('pcn').textContent = '';
+    $('dot').className = 'dot';
+    var f = $('pin');
+    f.value = '';
+    setTimeout(function () { try { f.focus(); } catch (e) {} }, 50);
+  }
+
+  function showMain() {
+    $('login').hidden = true;
+    $('main').hidden = false;
+  }
+
+  function authFailed(res) {
+    keep(KEY, null);
+    pin = '';
+    if (res.status === 429) {
+      var w = (res.json && res.json.wait) || 60;
+      showLogin(T('p.pw_wait', [w]));
+    } else {
+      showLogin(T('p.badpw'));
+    }
+  }
+
+  function poll() {
+    if (!pin || document.hidden || inflight) return;
+    inflight = true;
+    api('/api/status').then(function (res) {
+      if (res.status === 200 && res.json) {
+        failures = 0;
+        setOnline(true);
+        showMain();
+        onStatus(res.json);
+      } else if (res.status === 401 || res.status === 429) {
+        authFailed(res);
+        return;
+      } else {
+        failures++;
+        if (failures > 1) setOnline(false);
+      }
+    }, function () {
+      failures++;
+      if (failures > 1) setOnline(false);
+    }).then(function () {
+      inflight = false;
+      if (pin) { clearTimeout(timer); timer = setTimeout(poll, failures > 1 ? 4000 : 1500); }
+    });
+  }
+
+  function loadHist() {
+    if (!pin || document.hidden) return;
+    api('/api/history?range=' + histRange).then(function (res) {
+      if (res.status === 200 && res.json) { hist = res.json; renderHist(); }
+    }, function () {});
+  }
+
+  // ---- the screen
+
+  function onStatus(j) {
+    last = j;
+    if (j.now) offset = Date.parse(j.now) - Date.now();
+    var local = j.mode === 'LOCAL';
+    var sw = $('sw');
+    sw.className = 'sw ' + (local ? 'off' : 'on') + (busy ? ' busy' : '');
+    sw.setAttribute('aria-pressed', local ? 'false' : 'true');
+    $('swl').textContent = local ? 'OFF' : 'ON';
+    var st = $('st');
+    st.className = 'st ' + (local ? 'off' : 'on');
+    st.textContent = T(local ? 'p.net_off' : 'p.net_on');
+    $('sub').textContent = T(local ? 'p.net_off_sub' : 'p.net_on_sub');
+    var chk = j.check;
+    $('chk').textContent = chk ? chk.text : '';
+    $('chk').className = 'chk t-' + (chk ? chk.tone : 'muted');
+    $('pcn').textContent = j.pc || '';
+    $('ver').textContent = 'ZerkiWatch ' + (j.version || '');
+    $('upd').textContent = fmt(fHM, new Date());
+
+    var until = j.cutUntil ? Date.parse(j.cutUntil) : 0;
+    $('cutbtns').hidden = !!until;
+    $('cutban').hidden = !until;
+    tickCut();
+
+    $('dl').textContent = nf(j.dl, j.dl < 10 ? 2 : 1);
+    $('ul').textContent = nf(j.ul, j.ul < 10 ? 2 : 1);
+    $('link').textContent = j.link > 0 ? nf(j.link, 0) + ' Mbps' : '';
+    $('link').hidden = !(j.link > 0);
+    drawSpark(j.hd || [], j.hu || []);
+
+    ring('cpu', j.cpu, nf(j.cpu, 0), '');
+    ring('ram', j.ram, nf(j.ram, 0), nf(j.ramUsed, 1) + ' / ' + nf(j.ramTot, 1) + ' ' + T('p.unit_g'));
+    if (j.gpu >= 0) ring('gpu', j.gpu, nf(j.gpu, 0), j.vramTot > 0 ? nf(j.vramUsed, 1) + ' / ' + nf(j.vramTot, 1) + ' ' + T('p.unit_g') : (j.gpuName || ''));
+    else ring('gpu', 0, '-', '');
+
+    var dc = $('diskcard');
+    dc.hidden = !(j.disks && j.disks.length);
+    if (!dc.hidden) fillDisks(j.disks);
+    fillRates($('apps'), j.apps || [], j.etw ? T('p.noact') : T('p.noetw'));
+    fillRates($('svc'), j.svc || [], j.etw ? T('p.noact') : T('p.noetw'));
+    renderPower(j.power);
+  }
+
+  function ring(name, pct, text, sub) {
+    var v = Math.max(0, Math.min(100, pct || 0));
+    $('rg-' + name).setAttribute('stroke-dashoffset', String(219.9 * (1 - v / 100)));
+    $('pv-' + name).textContent = text;
+    $('rs-' + name).textContent = sub || '\u00a0';
+  }
+
+  function fillDisks(list) {
+    var box = $('disks');
+    box.textContent = '';
+    for (var i = 0; i < list.length; i++) {
+      var d = list[i];
+      var row = el('div', 'row');
+      row.appendChild(el('div', 'nm', d.l + (d.name ? '  ' + d.name : '')));
+      row.appendChild(el('div', 'vl', nf(d.used, 0) + ' / ' + nf(d.tot, 0) + ' ' + T('p.unit_g')));
+      var bar = el('div', 'bar');
+      var fill = document.createElement('i');
+      fill.style.width = Math.max(0, Math.min(100, d.pct)) + '%';
+      fill.style.background = d.pct >= 90 ? 'var(--rd)' : d.pct >= 75 ? 'var(--am)' : 'var(--dsk)';
+      bar.appendChild(fill);
+      row.appendChild(bar);
+      box.appendChild(row);
+    }
+  }
+
+  function fillRates(box, list, emptyText) {
+    box.textContent = '';
+    if (!list.length) { box.appendChild(el('div', 'none', emptyText)); return; }
+    var max = 0;
+    for (var i = 0; i < list.length; i++) if (list[i].m > max) max = list[i].m;
+    for (var k = 0; k < list.length; k++) {
+      var a = list[k];
+      var row = el('div', 'row');
+      row.appendChild(el('div', 'nm', a.n));
+      row.appendChild(el('div', 'vl', nf(a.m, a.m < 10 ? 2 : 1) + ' Mbps'));
+      var bar = el('div', 'bar');
+      var fill = document.createElement('i');
+      fill.style.width = (max > 0 ? Math.max(2, Math.round(a.m / max * 100)) : 2) + '%';
+      bar.appendChild(fill);
+      row.appendChild(bar);
+      box.appendChild(row);
+    }
+  }
+
+  function tickCut() {
+    if (!last || !last.cutUntil) return;
+    var ms = Date.parse(last.cutUntil) - (Date.now() + offset);
+    if (ms < 0) ms = 0;
+    var s = Math.ceil(ms / 1000);
+    var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+    var txt = (h > 0 ? h + ':' + pad(m) : String(m)) + ':' + pad(x);
+    $('cuttxt').textContent = T('p.cut_back', [txt]);
+  }
+
+  function renderPower(p) {
+    var ban = $('pwban');
+    if (p && p.act && p.secs > 0) {
+      ban.hidden = false;
+      $('pwtxt').textContent = T(p.act === 'restart' ? 'p.restart_in' : 'p.shutdown_in', [p.secs]);
+    } else {
+      ban.hidden = true;
+    }
+  }
+
+  // ---- drawing
+
+  function prepare(cv) {
+    var dpr = window.devicePixelRatio || 1;
+    var w = cv.clientWidth, h = cv.clientHeight;
+    if (!w || !h) return null;
+    cv.width = Math.round(w * dpr);
+    cv.height = Math.round(h * dpr);
+    var g = cv.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    return { g: g, w: w, h: h };
+  }
+
+  function niceMax(v) {
+    if (!(v > 0)) return 1;
+    var p = Math.pow(10, Math.floor(Math.log(v) / Math.LN10));
+    var f = v / p;
+    return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
+  }
+
+  function path(g, data, w, h, top, bottom, max, close) {
+    var n = data.length;
+    var span = bottom - top;
+    var started = false;
+    var firstX = 0, lastX = 0;
+    for (var i = 0; i < n; i++) {
+      var v = data[i];
+      if (v < 0) {
+        if (started && close) { g.lineTo(lastX, bottom); g.lineTo(firstX, bottom); g.closePath(); }
+        if (started && !close) started = false;
+        started = false;
+        continue;
+      }
+      var x = n > 1 ? i * (w - 1) / (n - 1) : 0;
+      var y = bottom - Math.min(v, max) / max * span;
+      if (!started) { g.moveTo(x, y); started = true; firstX = x; } else g.lineTo(x, y);
+      lastX = x;
+    }
+    if (started && close) { g.lineTo(lastX, bottom); g.lineTo(firstX, bottom); g.closePath(); }
+  }
+
+  function drawSpark(a, b) {
+    var c = prepare($('spark'));
+    if (!c) return;
+    var n = Math.max(a.length, b.length);
+    if (n < 2) return;
+    var max = 0;
+    for (var i = 0; i < n; i++) { if (a[i] > max) max = a[i]; if (b[i] > max) max = b[i]; }
+    max = niceMax(Math.max(max, 1));
+    var g = c.g;
+    g.lineJoin = 'round';
+    var dl = css('--dl'), ul = css('--ul');
+    g.beginPath(); path(g, a, c.w, c.h, 3, c.h - 3, max, true);
+    var grad = g.createLinearGradient(0, 0, 0, c.h);
+    grad.addColorStop(0, rgba(dl, 0.35)); grad.addColorStop(1, rgba(dl, 0.02));
+    g.fillStyle = grad; g.fill();
+    g.beginPath(); path(g, a, c.w, c.h, 3, c.h - 3, max, false);
+    g.strokeStyle = dl; g.lineWidth = 2; g.stroke();
+    g.beginPath(); path(g, b, c.w, c.h, 3, c.h - 3, max, false);
+    g.strokeStyle = ul; g.lineWidth = 1.5; g.stroke();
+  }
+
+  function drawChart(cv, series, max, unit, idx) {
+    var c = prepare(cv);
+    if (!c) return;
+    var g = c.g, top = 16, bottom = c.h - 4;
+    var bd = css('--bd'), mu = css('--mu');
+    g.lineWidth = 1;
+    g.strokeStyle = bd;
+    g.fillStyle = mu;
+    g.font = '10px -apple-system, "Segoe UI", sans-serif';
+    for (var k = 0; k <= 2; k++) {
+      var y = Math.round(top + (bottom - top) * k / 2) + 0.5;
+      g.beginPath(); g.moveTo(0, y); g.lineTo(c.w, y); g.stroke();
+    }
+    g.textBaseline = 'top';
+    g.fillText(nf(max, max < 10 ? 1 : 0) + ' ' + unit, 2, 2);
+    g.lineJoin = 'round';
+    for (var s = 0; s < series.length; s++) {
+      var col = css(series[s].c);
+      if (series[s].area) {
+        g.beginPath(); path(g, series[s].d, c.w, c.h, top, bottom, max, true);
+        var grad = g.createLinearGradient(0, top, 0, bottom);
+        grad.addColorStop(0, rgba(col, 0.3)); grad.addColorStop(1, rgba(col, 0.02));
+        g.fillStyle = grad; g.fill();
+      }
+      g.beginPath(); path(g, series[s].d, c.w, c.h, top, bottom, max, false);
+      g.strokeStyle = col; g.lineWidth = series[s].area ? 2 : 1.6; g.stroke();
+    }
+    if (idx >= 0 && series.length && series[0].d.length > 1) {
+      var n = series[0].d.length;
+      var x = idx * (c.w - 1) / (n - 1);
+      g.strokeStyle = mu; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(Math.round(x) + 0.5, top - 4); g.lineTo(Math.round(x) + 0.5, bottom); g.stroke();
+      for (var q = 0; q < series.length; q++) {
+        var v = series[q].d[idx];
+        if (v < 0) continue;
+        g.fillStyle = css(series[q].c);
+        g.beginPath(); g.arc(x, bottom - Math.min(v, max) / max * (bottom - top), 3.5, 0, 6.2832); g.fill();
+      }
+    }
+  }
+
+  function renderCharts() {
+    if (!hist || $('main').hidden) return;
+    var maxS = 1;
+    for (var i = 0; i < hist.n; i++) { if (hist.dl[i] > maxS) maxS = hist.dl[i]; if (hist.ul[i] > maxS) maxS = hist.ul[i]; }
+    drawChart($('ch-speed'), [{ d: hist.dl, c: '--dl', area: true }, { d: hist.ul, c: '--ul' }], niceMax(maxS), 'Mbps', hov.speed);
+    var perf = [{ d: hist.cpu, c: '--cpu' }, { d: hist.ram, c: '--ram' }];
+    var hasGpu = false;
+    for (var k = 0; k < hist.n; k++) if (hist.gpu[k] >= 0) { hasGpu = true; break; }
+    if (hasGpu) perf.push({ d: hist.gpu, c: '--gpu' });
+    $('lg-gpu').hidden = !hasGpu;
+    drawChart($('ch-perf'), perf, 100, '%', hov.perf);
+  }
+
+  function timeAt(i) {
+    var d = new Date((hist.start + i * hist.step) * 1000);
+    return fmt(histRange === '7d' ? fDHM : fHM, d);
+  }
+
+  function renderHist() {
+    if (!hist) return;
+    renderCharts();
+    var n = hist.n;
+    if (n > 1) {
+      $('ax1').textContent = timeAt(0);
+      $('ax2').textContent = timeAt(Math.floor((n - 1) / 2));
+      $('ax3').textContent = timeAt(n - 1);
+    }
+    var peak = 0, sum = 0, cnt = 0;
+    for (var i = 0; i < n; i++) { if (hist.dl[i] >= 0) { if (hist.dl[i] > peak) peak = hist.dl[i]; sum += hist.dl[i]; cnt++; } }
+    $('sum').textContent = cnt ? T('p.peak', [nf(peak, 1) + ' Mbps']) + '  \u00b7  ' + T('p.avg', [nf(sum / cnt, 1) + ' Mbps']) : T('p.nodata');
+    var t = hist.totals;
+    $('trx').textContent = fmtBytes(t.todayRx);
+    $('ttx').textContent = fmtBytes(t.todayTx);
+    fillColumns($('days'), $('dayl'), t.days, function (x) { var p = x.d.split('-'); return fmt(fDay, new Date(+p[0], +p[1] - 1, +p[2])); });
+    fillColumns($('months'), $('monl'), t.months.slice().reverse(), function (x) { var p = x.m.split('-'); return fmt(fMonth, new Date(+p[0], +p[1] - 1, 1)); });
+    renderTop();
+  }
+
+  function fillColumns(box, labels, list, name) {
+    box.textContent = '';
+    labels.textContent = '';
+    var max = 0, i;
+    for (i = 0; i < list.length; i++) { var tot = list[i].rx + list[i].tx; if (tot > max) max = tot; }
+    for (i = 0; i < list.length; i++) {
+      var x = list[i];
+      var total = x.rx + x.tx;
+      var col = el('div', 'col');
+      col.appendChild(el('div', 'v', total > 0 ? fmtShort(total) : ''));
+      var b = el('div', 'b');
+      var height = max > 0 ? Math.max(total > 0 ? 3 : 0, Math.round(total / max * 92)) : 0;
+      b.style.height = height + 'px';
+      var tx = el('div', 't'), rx = el('div', 'r');
+      var th = total > 0 ? Math.round(height * x.tx / total) : 0;
+      tx.style.height = th + 'px';
+      rx.style.height = (height - th) + 'px';
+      b.appendChild(tx); b.appendChild(rx);
+      col.appendChild(b);
+      box.appendChild(col);
+      labels.appendChild(el('span', '', name(x)));
+    }
+  }
+
+  function renderTop() {
+    var box = $('top');
+    box.textContent = '';
+    var rows = hist && hist.top ? hist.top[topRange] : null;
+    if (!rows || !rows.length) { box.appendChild(el('div', 'none', T('p.nodata_top'))); return; }
+    var max = 0, i;
+    for (i = 0; i < rows.length; i++) if (rows[i].rx + rows[i].tx > max) max = rows[i].rx + rows[i].tx;
+    for (i = 0; i < Math.min(rows.length, 10); i++) {
+      var r = rows[i], tot = r.rx + r.tx;
+      var row = el('div', 'row');
+      row.appendChild(el('div', 'nm', r.n));
+      row.appendChild(el('div', 'vl', fmtBytes(tot)));
+      var bar = el('div', 'bar');
+      var fill = document.createElement('i');
+      fill.style.width = (max > 0 ? Math.max(2, Math.round(tot / max * 100)) : 2) + '%';
+      fill.style.background = r.k === 'S' ? 'var(--dsk)' : 'var(--dl)';
+      bar.appendChild(fill);
+      row.appendChild(bar);
+      box.appendChild(row);
+    }
+  }
+
+  // ---- touching the charts
+
+  function bindChart(id, key, tipId) {
+    var cv = $(id), tip = $(tipId);
+    function at(ev) {
+      if (!hist || hist.n < 2) return -1;
+      var r = cv.getBoundingClientRect();
+      var f = (ev.clientX - r.left) / r.width;
+      return Math.max(0, Math.min(hist.n - 1, Math.round(f * (hist.n - 1))));
+    }
+    function show(ev) {
+      var i = at(ev);
+      if (i < 0) return;
+      clearTimeout(hideTimers[key]);
+      hov[key] = i;
+      renderCharts();
+      var text = timeAt(i) + '\n';
+      if (key === 'speed') text += '\u2193 ' + nf(Math.max(0, hist.dl[i]), 1) + '   \u2191 ' + nf(Math.max(0, hist.ul[i]), 1) + ' Mbps';
+      else text += 'CPU ' + nf(Math.max(0, hist.cpu[i]), 0) + ' %   RAM ' + nf(Math.max(0, hist.ram[i]), 0) + ' %' + (hist.gpu[i] >= 0 ? '   GPU ' + nf(hist.gpu[i], 0) + ' %' : '');
+      tip.textContent = '';
+      var lines = text.split('\n');
+      tip.appendChild(el('div', '', lines[0]));
+      tip.appendChild(el('div', '', lines[1]));
+      tip.hidden = false;
+      var x = i * (cv.clientWidth - 1) / (hist.n - 1);
+      var half = tip.offsetWidth / 2;
+      x = Math.max(half, Math.min(cv.clientWidth - half, x));
+      tip.style.left = x + 'px';
+      tip.style.top = '34px';
+    }
+    function hide() {
+      hov[key] = -1;
+      tip.hidden = true;
+      renderCharts();
+    }
+    cv.addEventListener('pointerdown', show);
+    cv.addEventListener('pointermove', function (ev) { if (ev.pointerType === 'mouse' || ev.buttons) show(ev); });
+    cv.addEventListener('pointerup', function () { clearTimeout(hideTimers[key]); hideTimers[key] = setTimeout(hide, 1800); });
+    cv.addEventListener('pointerleave', function (ev) { if (ev.pointerType === 'mouse') hide(); });
+    cv.addEventListener('pointercancel', hide);
+  }
+
+  // ---- doing things
+
+  function ask(question, yes, go) {
+    $('sheetq').textContent = question;
+    $('sheetyes').textContent = yes;
+    $('sheet').hidden = false;
+    $('sheetyes').onclick = function () { $('sheet').hidden = true; go(); };
+  }
+
+  function switchNet() {
+    if (busy || !last) return;
+    var target = last.mode === 'LOCAL' ? 'internet' : 'local';
+    busy = true;
+    $('sw').classList.add('busy');
+    say(T('p.wait'));
+    api('/api/set?mode=' + target, 'POST').then(function (res) {
+      busy = false;
+      if (res.status === 200 && res.json) { say(''); onStatus(res.json); }
+      else if (res.status === 409) say(T('p.busy'), 6000);
+      else if (res.status === 401 || res.status === 429) authFailed(res);
+      else say(T('p.err', [res.json && res.json.error ? res.json.error : res.status]), 9000);
+      $('sw').classList.remove('busy');
+    }, function () { busy = false; $('sw').classList.remove('busy'); say(T('p.noresp'), 6000); });
+  }
+
+  function cut(m) {
+    if (busy) return;
+    busy = true;
+    say(T('p.wait'));
+    api('/api/cut?m=' + m, 'POST').then(function (res) {
+      busy = false;
+      if (res.status === 200 && res.json) { say(''); onStatus(res.json); }
+      else if (res.status === 409) say(T('p.busy'), 6000);
+      else if (res.status === 401 || res.status === 429) authFailed(res);
+      else say(T('p.err', [res.json && res.json.error ? res.json.error : res.status]), 9000);
+    }, function () { busy = false; say(T('p.noresp'), 6000); });
+  }
+
+  function power(action) {
+    api('/api/power?action=' + action, 'POST').then(function (res) {
+      if (res.status === 200 && res.json) {
+        var keyOf = { lock: 'p.l_lock', screen: 'p.l_screen', sleep: 'p.l_sleep', restart: 'p.l_restart', shutdown: 'p.l_shutdown', cancel: 'p.l_cancel' };
+        say(T(keyOf[action]), 7000);
+        if (res.json.power) renderPower(res.json.power);
+      } else if (res.status === 401 || res.status === 429) authFailed(res);
+      else say(T('p.err', [res.json && res.json.error ? res.json.error : res.status]), 9000);
+    }, function () { say(T('p.noresp'), 6000); });
+  }
+
+  function login() {
+    var v = $('pin').value.trim();
+    if (!v) return;
+    pin = v;
+    keep(KEY, v);
+    $('loginerr').textContent = '';
+    failures = 0;
+    inflight = false;
+    poll();
+    loadHist();
+  }
+
+  // ---- start
+
+  // The address can carry the password after a # (the QR code of the PC does): it is kept, then removed from the address bar.
+  function readHash() {
+    var params = {};
+    try {
+      var hash = location.hash.replace(/^#/, '');
+      if (hash) {
+        var sp = new URLSearchParams(hash);
+        params.pin = sp.get('pin') || '';
+        params.theme = sp.get('theme') || '';
+        params.y = sp.get('y') || '';
+        history.replaceState(null, '', location.pathname + location.search);
+      }
+    } catch (e) {}
+    if (params.theme === 'dark' || params.theme === 'light') document.documentElement.setAttribute('data-theme', params.theme);
+    return params;
+  }
+
+  function start() {
+    applyTexts();
+    var params = readHash();
+    if (params.pin) keep(KEY, params.pin);
+    pin = recall(KEY);
+
+    $('sw').addEventListener('click', switchNet);
+    var cuts = document.querySelectorAll('[data-m]');
+    for (var i = 0; i < cuts.length; i++) cuts[i].addEventListener('click', function (ev) { cut(ev.currentTarget.getAttribute('data-m')); });
+    var pw = document.querySelectorAll('[data-p]');
+    for (var k = 0; k < pw.length; k++) pw[k].addEventListener('click', function (ev) {
+      var a = ev.currentTarget.getAttribute('data-p');
+      if (a === 'sleep') ask(T('p.q_sleep'), T('p.sleep'), function () { power('sleep'); });
+      else if (a === 'restart') ask(T('p.q_restart'), T('p.restart'), function () { power('restart'); });
+      else if (a === 'shutdown') ask(T('p.q_shutdown'), T('p.shutdown'), function () { power('shutdown'); });
+      else power(a);
+    });
+    $('pwcancel').addEventListener('click', function () { power('cancel'); });
+    $('sheetno').addEventListener('click', function () { $('sheet').hidden = true; });
+    $('pingo').addEventListener('click', login);
+    $('pin').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') login(); });
+    $('pinkb').addEventListener('click', function (ev) {
+      ev.preventDefault();
+      var f = $('pin');
+      f.setAttribute('inputmode', 'text');
+      f.removeAttribute('pattern');
+      f.blur();
+      f.focus();
+    });
+    $('chg').addEventListener('click', function (ev) { ev.preventDefault(); keep(KEY, null); pin = ''; showLogin(''); });
+    var hp = $('hpills').querySelectorAll('.pill');
+    for (var a = 0; a < hp.length; a++) hp[a].addEventListener('click', function (ev) {
+      histRange = ev.currentTarget.getAttribute('data-r');
+      for (var b = 0; b < hp.length; b++) hp[b].classList.toggle('on', hp[b] === ev.currentTarget);
+      hov.speed = hov.perf = -1;
+      loadHist();
+    });
+    var tp = $('tpills').querySelectorAll('.pill');
+    for (var c = 0; c < tp.length; c++) tp[c].addEventListener('click', function (ev) {
+      topRange = ev.currentTarget.getAttribute('data-r');
+      for (var d = 0; d < tp.length; d++) tp[d].classList.toggle('on', tp[d] === ev.currentTarget);
+      renderTop();
+    });
+    bindChart('ch-speed', 'speed', 'tip-speed');
+    bindChart('ch-perf', 'perf', 'tip-perf');
+
+    var standalone = window.navigator.standalone === true;
+    var ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    if (ios && !standalone && !recall('zwhint')) $('hint').hidden = false;
+    $('hintx').addEventListener('click', function () { keep('zwhint', '1'); $('hint').hidden = true; });
+
+    window.addEventListener('hashchange', function () {
+      var q = readHash();
+      if (!q.pin) return;
+      keep(KEY, q.pin);
+      pin = q.pin;
+      failures = 0;
+      inflight = false;
+      poll();
+      loadHist();
+    });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && pin) { poll(); loadHist(); } });
+    window.addEventListener('resize', function () { renderCharts(); if (last) drawSpark(last.hd || [], last.hu || []); });
+    setInterval(tickCut, 1000);
+    setInterval(loadHist, 30000);
+
+    if (pin) {
+      poll();
+      loadHist();
+      if (params.y) setTimeout(function () { window.scrollTo(0, parseInt(params.y, 10) || 0); }, 600);
+    } else {
+      showLogin('');
+    }
+  }
+
+  start();
+})();
+</script>
+</body>
+</html>
