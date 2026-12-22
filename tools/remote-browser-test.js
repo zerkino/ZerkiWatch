@@ -19,6 +19,18 @@ function check(ok, what) {
   if (!ok) problems.push(what);
 }
 
+// page.waitForFunction is refused by the Content-Security-Policy of the remote page (no 'unsafe-eval', as it should be): ask again and again with evaluate instead
+async function until(page, fn, what, timeout) {
+  const end = Date.now() + (timeout || 30000);
+  for (;;) {
+    let ok = false;
+    try { ok = await page.evaluate(fn); } catch (e) { ok = false; }
+    if (ok) return;
+    if (Date.now() > end) throw new Error('waited too long for ' + what);
+    await page.waitForTimeout(250);
+  }
+}
+
 function printShot(name, file) {
   const b64 = fs.readFileSync(file).toString('base64');
   console.log('screenshot ' + name + ': ' + b64.length + ' base64 characters');
@@ -37,17 +49,19 @@ async function shot(page, name, options) {
 }
 
 async function launch() {
+  // on the runner: the Edge that comes with it; ZW_BROWSER_PATH = any Chromium, to try this script on another machine
+  const which = process.env.ZW_BROWSER_PATH ? { executablePath: process.env.ZW_BROWSER_PATH } : { channel: 'msedge' };
   try {
-    return await chromium.launch({ channel: 'msedge', headless: true });
+    return await chromium.launch(Object.assign({ headless: true }, which));
   } catch (e) {
-    console.log('note  Edge without a window did not start (' + String(e.message).split('\n')[0] + '), trying with a window');
-    return await chromium.launch({ channel: 'msedge', headless: false });
+    console.log('note  the browser without a window did not start (' + String(e.message).split('\n')[0] + '), trying with a window');
+    return await chromium.launch(Object.assign({ headless: false }, which));
   }
 }
 
 async function main() {
   const browser = await launch();
-  console.log('ok    Edge ' + browser.version() + ' started');
+  console.log('ok    browser ' + browser.version() + ' started');
   const phone = Object.assign({}, devices['iPhone 14'], { deviceScaleFactor: 2 });
   delete phone.defaultBrowserType;
   const options = Object.assign({}, phone, { ignoreHTTPSErrors: true, colorScheme: 'dark' });
@@ -62,7 +76,7 @@ async function main() {
     check(true, 'without a password the login screen is shown');
     await page.fill('#pin', 'not-the-password');
     await page.click('#pingo');
-    await page.waitForFunction(() => document.getElementById('loginerr').textContent.length > 0, null, { timeout: 20000 });
+    await until(page, () => document.getElementById('loginerr').textContent.length > 0, 'the message of a wrong password', 20000);
     const refused = await page.textContent('#loginerr');
     check(refused.length > 0, 'a wrong password is refused: "' + refused + '"');
     await shot(page, shotName + '-login');
@@ -74,7 +88,7 @@ async function main() {
     page.on('pageerror', (e) => problems.push('error in the page: ' + e.message));
     await page.goto(base + '/#pin=' + encodeURIComponent(pin) + '&theme=dark', { waitUntil: 'load' });
     await page.waitForSelector('#main:not([hidden])', { timeout: 30000 });
-    await page.waitForFunction(() => document.getElementById('st').textContent.length > 0 && document.getElementById('pcn').textContent.length > 0, null, { timeout: 30000 });
+    await until(page, () => document.getElementById('st').textContent.length > 0 && document.getElementById('pcn').textContent.length > 0, 'the first measures');
     check(true, 'the remote opens with the password of the code: "' + (await page.textContent('#pcn')) + '", "' + (await page.textContent('#st')) + '"');
     check((await page.evaluate(() => location.hash)) === '', 'the password is removed from the address bar');
     check((await page.textContent('#ver')).indexOf('ZerkiWatch') === 0, 'the version is shown: "' + (await page.textContent('#ver')) + '"');
@@ -85,12 +99,12 @@ async function main() {
     // 3. the switch, like a finger would (demo only: nothing real is cut)
     if (demo) {
       await page.click('#sw');
-      await page.waitForFunction(() => document.getElementById('sw').classList.contains('off'), null, { timeout: 30000 });
+      await until(page, () => document.getElementById('sw').classList.contains('off'), 'the switch to turn off');
       check(true, 'the switch cuts Internet (demo): "' + (await page.textContent('#st')) + '"');
       await page.waitForTimeout(500);
       await shot(page, shotName + '-cut');
       await page.click('#sw');
-      await page.waitForFunction(() => document.getElementById('sw').classList.contains('on'), null, { timeout: 30000 });
+      await until(page, () => document.getElementById('sw').classList.contains('on'), 'the switch to turn on');
       check(true, 'the switch restores Internet (demo): "' + (await page.textContent('#st')) + '"');
     } else {
       console.log('note  real mode: the switch is not touched (the runner must stay online)');
@@ -116,10 +130,14 @@ async function main() {
     r = await api.get(base + '/icon-180.png');
     const icon = await r.body();
     check(r.status() === 200 && icon[0] === 0x89 && icon[1] === 0x50, 'the icon is a PNG (' + icon.length + ' bytes)');
-    const plain = base.replace('https://', 'http://');
-    r = await api.get(plain + '/', { maxRedirects: 0 });
-    const where = r.headers()['location'] || '';
-    check(r.status() === 301 && where.indexOf('https://') === 0, 'plain http is sent to https (' + r.status() + ' ' + where + ')');
+    if (base.indexOf('https://') === 0) {
+      const plain = base.replace('https://', 'http://');
+      r = await api.get(plain + '/', { maxRedirects: 0 });
+      const where = r.headers()['location'] || '';
+      check(r.status() === 301 && where.indexOf('https://') === 0, 'plain http is sent to https (' + r.status() + ' ' + where + ')');
+    } else {
+      console.log('note  the address is not https: the redirect from http is not tried');
+    }
     await ctx2.close();
   } catch (e) {
     problems.push('stopped: ' + e.message);
