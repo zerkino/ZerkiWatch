@@ -4,13 +4,14 @@ name: build-app
 #   2. publish: self-contained, win-x64 (nothing to install on the PC)
 #   3. start the application once, take a screenshot, print its log (tools/smoke-app.ps1)
 #      and the iPhone remote seen from a real browser, Edge (tools/smoke-remote.ps1)
-#   4. zip + SHA256 + build-provenance attestation, kept as an artifact (and attached to a pre-release on request)
+#   4. the installer (Inno Setup), tried like a person would: install, update while the program runs, start, uninstall (tools/smoke-installer.ps1)
+#   5. zip + installer + SHA256 + build-provenance attestation, kept as an artifact (and attached to a pre-release on request)
 # The PowerShell version (ZerkiWatch.bat) is not touched by this workflow.
 on:
   workflow_dispatch:
     inputs:
       release:
-        description: 'Create a GitHub pre-release (and the tag) with the zip of this run'
+        description: 'Create a GitHub pre-release (and the tag) with the installer and the zip of this run'
         type: boolean
         default: false
       tag:
@@ -31,6 +32,8 @@ on:
       - 'tools/zw-input.ps1'
       - 'tools/smoke-remote.ps1'
       - 'tools/remote-browser-test.js'
+      - 'tools/smoke-installer.ps1'
+      - 'tools/installer/**'
       - '.github/workflows/build-app.yml'
 permissions:
   contents: write
@@ -157,6 +160,23 @@ jobs:
         continue-on-error: true
         shell: powershell
         run: powershell -ExecutionPolicy Bypass -File tools\smoke-remote.ps1 -Exe "$PWD\publish\ZerkiWatch.exe" -Mode real -ShotName remote-real
+      - name: Installer (Inno Setup)
+        id: installer
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        shell: powershell
+        run: |
+          choco install innosetup -y --no-progress
+          $ver = (Select-Xml -Path app\Directory.Build.props -XPath '//Version').Node.InnerText
+          Write-Host ('version: ' + $ver)
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVer=$ver" "/DPublishDir=$PWD\publish" tools\installer\ZerkiWatchApp.iss
+          if (-not (Test-Path dist-setup\ZerkiWatch-8-Setup.exe)) { throw 'ZerkiWatch-8-Setup.exe was not created' }
+          Write-Host ('setup: ' + [int]((Get-Item dist-setup\ZerkiWatch-8-Setup.exe).Length / 1MB) + ' MB')
+      - name: Installer used like a person would (install, update while the program runs, start, uninstall)
+        if: ${{ !cancelled() && steps.installer.outcome == 'success' }}
+        continue-on-error: true
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File tools\smoke-installer.ps1 -Setup "$PWD\dist-setup\ZerkiWatch-8-Setup.exe"
       - name: Zip + SHA256
         shell: powershell
         run: |
@@ -165,17 +185,24 @@ jobs:
           if (Test-Path $zip) { Remove-Item $zip }
           [System.IO.Compression.ZipFile]::CreateFromDirectory((Join-Path $PWD 'publish'), $zip, [System.IO.Compression.CompressionLevel]::Optimal, $false)
           ((Get-FileHash $zip -Algorithm SHA256).Hash + '  ZerkiWatch-8-win-x64.zip') | Set-Content SHA256-app.txt
+          if (Test-Path dist-setup\ZerkiWatch-8-Setup.exe) {
+            Copy-Item dist-setup\ZerkiWatch-8-Setup.exe .
+            ((Get-FileHash ZerkiWatch-8-Setup.exe -Algorithm SHA256).Hash + '  ZerkiWatch-8-Setup.exe') | Add-Content SHA256-app.txt
+          }
           Get-Content SHA256-app.txt
           Write-Host ('zip: ' + [int]((Get-Item $zip).Length / 1MB) + ' MB')
       - name: Attest build provenance
         continue-on-error: true
         uses: actions/attest-build-provenance@v2
         with:
-          subject-path: ZerkiWatch-8-win-x64.zip
+          subject-path: |
+            ZerkiWatch-8-win-x64.zip
+            ZerkiWatch-8-Setup.exe
       - uses: actions/upload-artifact@v4
         with:
           name: ZerkiWatch-8-win-x64
           path: |
+            ZerkiWatch-8-Setup.exe
             ZerkiWatch-8-win-x64.zip
             SHA256-app.txt
       - name: Attach to a GitHub pre-release
@@ -186,6 +213,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           prerelease: true
           files: |
+            ZerkiWatch-8-Setup.exe
             ZerkiWatch-8-win-x64.zip
             SHA256-app.txt
           name: ZerkiWatch ${{ inputs.tag }} (C# preview)
