@@ -68,6 +68,7 @@ public sealed partial class MainWindow : Window
         WidgetBig,
         WidgetReset,
         History,
+        Remote,
         LangBase = 100,
         BarItemBase = 200,
     }
@@ -104,6 +105,7 @@ public sealed partial class MainWindow : Window
         Home,
         Perf,
         History,
+        Remote,
         Settings,
     }
 
@@ -128,6 +130,7 @@ public sealed partial class MainWindow : Window
         TabHome.Content = Lang.T("ui.tab_home");
         TabPerf.Content = Lang.T("ui.tab_perf");
         TabHistory.Content = Lang.T("ui.tab_history");
+        TabRemote.Content = Lang.T("ui.tab_iphone");
         TabSettings.Content = Lang.T("ui.tab_settings");
 
         SetupWindow();
@@ -173,6 +176,12 @@ public sealed partial class MainWindow : Window
         _bar.ScaleChanged += OnBarScaleChanged;
         _bar.ShownChanged += UpdateSlow;
         _widget = CreateWidget();
+        // the iPhone remote: on at first, like the PowerShell version; the demo only starts it when asked (--remote)
+        _remote = CreateRemote();
+        _remoteWanted = options.Remote ?? (!options.Demo && _config.GetBool("Remote", true));
+        RemoteView.Attach(_remote);
+        RemoteView.EnabledChanged += SetRemoteWanted;
+        _remote.Changed += (_, _) => _queue.TryEnqueue(RefreshRemote);
 
         _mode.Changed += (_, _) => _queue.TryEnqueue(OnModeChanged);
         _mode.TimedCutStarted += (_, until) => _queue.TryEnqueue(() =>
@@ -196,6 +205,7 @@ public sealed partial class MainWindow : Window
         TabHome.Click += (_, _) => ShowTab(Tab.Home);
         TabPerf.Click += (_, _) => ShowTab(Tab.Perf);
         TabHistory.Click += (_, _) => ShowTab(Tab.History);
+        TabRemote.Click += (_, _) => ShowTab(Tab.Remote);
         TabSettings.Click += (_, _) => ShowTab(Tab.Settings);
         SettingsView.LanguageChosen += SetLanguage;
         SettingsView.AutostartChanged += on => _ = SetAutostartAsync(on);
@@ -233,6 +243,7 @@ public sealed partial class MainWindow : Window
         {
             "perf" or "performance" => Tab.Perf,
             "history" or "hist" => Tab.History,
+            "iphone" or "remote" => Tab.Remote,
             "settings" or "set" => Tab.Settings,
             _ => Tab.Home,
         };
@@ -282,6 +293,8 @@ public sealed partial class MainWindow : Window
             _bar.Shutdown();
             _widget.Shutdown();
             _toast?.Shutdown();
+            _remoteGone = true;
+            try { _remote.Dispose(); } catch (Exception ex) { AppLog.Error("stop remote", ex); }
             try { _tray.Dispose(); } catch (Exception ex) { AppLog.Error("stop tray", ex); }
             try { _monitor.Dispose(); } catch (Exception ex) { AppLog.Error("stop monitor", ex); }
             try
@@ -307,6 +320,7 @@ public sealed partial class MainWindow : Window
         OnModeChanged();
         _monitor.Start();
         _clock.Start();
+        if (_remoteWanted) RemoteDo(() => _remote.StartAsync());
         _ = StartAsync();
     }
 
@@ -377,6 +391,7 @@ public sealed partial class MainWindow : Window
         Home.ShowMonitor(s);
         Perf.ShowMonitor(s);
         if (HistoryView.Visibility == Visibility.Visible) HistoryView.ShowMonitor(s);
+        if (RemoteView.Visibility == Visibility.Visible) RemoteView.ShowLast();
         SettingsView.ShowPreviews(s, _mode.Mode == NetMode.Local, _mode.Busy);
         SettingsView.ShowDrives(s.Hardware.AllDrives, _monitor.WantedDisks ?? s.Hardware.Disks.Select(d => d.Letter).ToList());
         Footer.Text = Lang.Tf("tip.net", s.AdapterName.Length > 0 ? s.AdapterName : Lang.T("tip.net_none"))
@@ -389,12 +404,15 @@ public sealed partial class MainWindow : Window
         Home.Visibility = tab == Tab.Home ? Visibility.Visible : Visibility.Collapsed;
         Perf.Visibility = tab == Tab.Perf ? Visibility.Visible : Visibility.Collapsed;
         HistoryView.Visibility = tab == Tab.History ? Visibility.Visible : Visibility.Collapsed;
+        RemoteView.Visibility = tab == Tab.Remote ? Visibility.Visible : Visibility.Collapsed;
         SettingsView.Visibility = tab == Tab.Settings ? Visibility.Visible : Visibility.Collapsed;
         StyleTab(TabHome, tab == Tab.Home);
         StyleTab(TabPerf, tab == Tab.Perf);
         StyleTab(TabHistory, tab == Tab.History);
+        StyleTab(TabRemote, tab == Tab.Remote);
         StyleTab(TabSettings, tab == Tab.Settings);
         if (tab == Tab.History) HistoryView.OnShown();   // what was measured since the last visit is read again
+        if (tab == Tab.Remote) RefreshRemote();
         if (tab == Tab.Settings) RefreshSettings();   // the start with Windows may have been changed from elsewhere
     }
 
@@ -473,10 +491,13 @@ public sealed partial class MainWindow : Window
         TabHome.Content = Lang.T("ui.tab_home");
         TabPerf.Content = Lang.T("ui.tab_perf");
         TabHistory.Content = Lang.T("ui.tab_history");
+        TabRemote.Content = Lang.T("ui.tab_iphone");
         TabSettings.Content = Lang.T("ui.tab_settings");
         Home.ApplyTexts();
         Perf.ApplyTexts();
         HistoryView.ApplyTexts();
+        RemoteView.ApplyTexts();
+        RefreshRemote();
         RefreshSettings();
         ApplyBarLayout();   // the labels of the bar are measured when it is built
         _widget.ApplyTexts();   // and the ones of the widget
@@ -513,6 +534,7 @@ public sealed partial class MainWindow : Window
             new() { Text = Lang.T("menu.widget_menu"), Children = BuildWidgetItems() },
             new() { Text = Lang.T("menu.language"), Children = languages },
             new() { Id = (int)Cmd.History, Text = Lang.T("menu.history") },
+            new() { Id = (int)Cmd.Remote, Text = Lang.T("menu.iphone") },
             new() { Id = (int)Cmd.Settings, Text = Lang.T("menu.settings") },
             new() { Id = (int)Cmd.Autostart, Text = Lang.T("menu.auto"), Checked = AutostartOn() },
             new() { Id = (int)Cmd.OpenLog, Text = Lang.T("menu.log") },
@@ -588,6 +610,7 @@ public sealed partial class MainWindow : Window
         menu.Add(new TrayMenuItem { Text = Lang.T("menu.widget_menu"), Children = BuildWidgetItems() });
         menu.Add(TrayMenuItem.Line());
         menu.Add(new TrayMenuItem { Id = (int)Cmd.History, Text = Lang.T("menu.history") });
+        menu.Add(new TrayMenuItem { Id = (int)Cmd.Remote, Text = Lang.T("menu.iphone") });
         menu.Add(new TrayMenuItem { Id = (int)Cmd.Settings, Text = Lang.T("menu.settings") });
         menu.Add(new TrayMenuItem { Id = (int)Cmd.Quit, Text = Lang.T("menu.quit") });
         return menu;
@@ -635,6 +658,10 @@ public sealed partial class MainWindow : Window
             case Cmd.History:
                 ShowMain();
                 ShowTab(Tab.History);
+                break;
+            case Cmd.Remote:
+                ShowMain();
+                ShowTab(Tab.Remote);
                 break;
             case Cmd.Settings:
                 ShowMain();

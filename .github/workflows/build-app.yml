@@ -3,6 +3,7 @@ name: build-app
 #   1. unit tests of the core (ZerkiWatch.Tests)
 #   2. publish: self-contained, win-x64 (nothing to install on the PC)
 #   3. start the application once, take a screenshot, print its log (tools/smoke-app.ps1)
+#      and the iPhone remote seen from a real browser, Edge (tools/smoke-remote.ps1)
 #   4. zip + SHA256 + build-provenance attestation, kept as an artifact (and attached to a pre-release on request)
 # The PowerShell version (ZerkiWatch.bat) is not touched by this workflow.
 on:
@@ -28,6 +29,8 @@ on:
       - 'tools/smoke-toast.ps1'
       - 'tools/smoke-history.ps1'
       - 'tools/zw-input.ps1'
+      - 'tools/smoke-remote.ps1'
+      - 'tools/remote-browser-test.js'
       - '.github/workflows/build-app.yml'
 permissions:
   contents: write
@@ -95,6 +98,10 @@ jobs:
             @{ Name = 'demo-history-narrow'; Args = '--demo --tab history --scroll 3000 --size 820x700 --lang de' },
             @{ Name = 'demo-settings'; Args = '--demo --tab settings --lang fr' },
             @{ Name = 'demo-settings-en'; Args = '--demo --tab settings --lang en' },
+            @{ Name = 'demo-remote'; Args = '--demo --remote --tab iphone --lang fr'; Wait = 12 },
+            @{ Name = 'demo-remote-en'; Args = '--demo --remote --tab iphone --lang en'; Wait = 12 },
+            @{ Name = 'demo-remote-off'; Args = '--demo --tab iphone --lang fr'; Wait = 10 },
+            @{ Name = 'demo-remote-narrow'; Args = '--demo --remote --tab iphone --size 820x700 --lang de'; Wait = 12 },
             @{ Name = 'demo-en'; Args = '--demo --lang en' },
             @{ Name = 'demo-bar'; Args = '--demo --bar --tray --lang fr'; Title = $bar; Zoom = 2; Margin = 8; Wait = 8 },
             @{ Name = 'demo-bar-cut'; Args = '--demo-cut --bar --tray --lang fr'; Title = $bar; Zoom = 2; Margin = 8; Wait = 8 },
@@ -140,6 +147,16 @@ jobs:
         continue-on-error: true
         shell: powershell
         run: powershell -ExecutionPolicy Bypass -File tools\smoke-history.ps1 -Exe "$PWD\publish\ZerkiWatch.exe"
+      - name: iPhone remote seen from a real browser (Edge on an iPhone-sized screen; demo, so the Internet switch can be tried)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File tools\smoke-remote.ps1 -Exe "$PWD\publish\ZerkiWatch.exe" -Mode demo -ShotName remote-demo
+      - name: iPhone remote with the real files (certificate authority and firewall rule of the machine; only reading, the runner stays online)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File tools\smoke-remote.ps1 -Exe "$PWD\publish\ZerkiWatch.exe" -Mode real -ShotName remote-real
       - name: Zip + SHA256
         shell: powershell
         run: |

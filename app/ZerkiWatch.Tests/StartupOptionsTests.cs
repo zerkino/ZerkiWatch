@@ -119,4 +119,26 @@ public class StartupOptionsTests
         Assert.True(StartupOptions.Parse(new[] { "--hover", "abc" }).Hover < 0);          // not a number: ignored
         Assert.Null(StartupOptions.Parse(new[] { "--range", " " }).Range);                // empty: ignored
     }
+
+    [Fact]
+    public void TheRemoteFollowsTheSavedChoiceUnlessTheCommandLineSaysOtherwise()
+    {
+        StartupOptions normal = StartupOptions.Parse(Array.Empty<string>());
+        Assert.Null(normal.Remote);
+        Assert.Equal(8765, normal.RemotePort);
+        Assert.True(StartupOptions.Parse(new[] { "--demo", "--remote" }).Remote);
+        Assert.False(StartupOptions.Parse(new[] { "--no-remote" }).Remote);
+        Assert.False(StartupOptions.Parse(new[] { "--REMOTE", "--No-Remote" }).Remote);   // the last one wins
+        Assert.Equal("remote", StartupOptions.Parse(new[] { "--tab", "remote" }).Tab);
+    }
+
+    [Fact]
+    public void TheRemotePortCanBeChangedForTests()
+    {
+        Assert.Equal(8800, StartupOptions.Parse(new[] { "--remote-port", "8800" }).RemotePort);
+        Assert.Equal(8801, StartupOptions.Parse(new[] { "--remote-port=8801" }).RemotePort);
+        Assert.Equal(1024, StartupOptions.Parse(new[] { "--remote-port", "80" }).RemotePort);          // never a port below 1024
+        Assert.Equal(65535, StartupOptions.Parse(new[] { "--remote-port", "99999" }).RemotePort);
+        Assert.Equal(8765, StartupOptions.Parse(new[] { "--remote-port", "abc" }).RemotePort);         // not a number: ignored
+    }
 }

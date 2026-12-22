@@ -10,6 +10,8 @@ namespace ZerkiWatch.Core;
 /// --widget and --no-widget do the same for the desktop widget; --scroll 400 scrolls the Settings or the History tab down (to photograph its lower cards);
 /// --range hour|day|week chooses the curves of the History tab and --hover 0.7 shows the little window of the mouse at 70 % of the width of its charts (to photograph them);
 /// --toast shows an example of the alert notice two seconds after the start (to photograph it).
+/// --remote starts the iPhone remote in the demo too (with a code and a certificate authority of its own, in the temporary folder), --no-remote does not start it,
+/// --remote-port 8800 changes its port (8765 is the usual one); --tab iphone opens the iPhone tab.
 /// </summary>
 public sealed class StartupOptions
 {
@@ -28,6 +30,12 @@ public sealed class StartupOptions
 
     /// <summary>True = show the desktop widget, false = do not, null = as saved (the demo then starts without it).</summary>
     public bool? Widget { get; init; }
+
+    /// <summary>True = start the iPhone remote (the demo too, with its own authority and code), false = do not, null = as saved (on at first; the demo starts without it).</summary>
+    public bool? Remote { get; init; }
+
+    /// <summary>The port of the iPhone remote: 8765, like the PowerShell version.</summary>
+    public int RemotePort { get; init; } = 8765;
 
     public string Tab { get; init; } = "home";
 
@@ -54,6 +62,8 @@ public sealed class StartupOptions
         bool demo = false, demoCut = false, quitOnClose = false, tray = false, toast = false;
         bool? bar = null;
         bool? widget = null;
+        bool? remote = null;
+        int remotePort = 8765;
         string tab = "home";
         string? lang = null;
         string? range = null;
@@ -83,6 +93,12 @@ public sealed class StartupOptions
                 case "--no-bar": bar = false; break;
                 case "--widget": widget = true; break;
                 case "--no-widget": widget = false; break;
+                case "--remote": remote = true; break;
+                case "--no-remote": remote = false; break;
+                case "--remote-port":
+                    value ??= i + 1 < a.Length ? a[++i] : null;
+                    if (value != null && int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int port)) remotePort = Math.Max(1024, Math.Min(65535, port));
+                    break;
                 case "--tab":
                     value ??= i + 1 < a.Length ? a[++i] : null;
                     if (value != null) tab = value.Trim().ToLowerInvariant();
@@ -120,6 +136,6 @@ public sealed class StartupOptions
                     break;
             }
         }
-        return new StartupOptions { Demo = demo, DemoCut = demoCut, QuitOnClose = quitOnClose, Tray = tray, Toast = toast, Bar = bar, Widget = widget, Tab = tab, Lang = lang, Scroll = scroll, Range = range, Hover = hover, Width = width, Height = height };
+        return new StartupOptions { Demo = demo, DemoCut = demoCut, QuitOnClose = quitOnClose, Tray = tray, Toast = toast, Bar = bar, Widget = widget, Remote = remote, RemotePort = remotePort, Tab = tab, Lang = lang, Scroll = scroll, Range = range, Hover = hover, Width = width, Height = height };
     }
 }

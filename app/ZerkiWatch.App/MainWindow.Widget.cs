@@ -66,6 +66,7 @@ public sealed partial class MainWindow
         menu.Add(new TrayMenuItem { Text = Lang.T("menu.bar"), Children = BuildBarItems() });
         menu.Add(TrayMenuItem.Line());
         menu.Add(new TrayMenuItem { Id = (int)Cmd.History, Text = Lang.T("menu.history") });
+        menu.Add(new TrayMenuItem { Id = (int)Cmd.Remote, Text = Lang.T("menu.iphone") });
         menu.Add(new TrayMenuItem { Id = (int)Cmd.Settings, Text = Lang.T("menu.settings") });
         menu.Add(new TrayMenuItem { Id = (int)Cmd.Quit, Text = Lang.T("menu.quit") });
         return menu;
