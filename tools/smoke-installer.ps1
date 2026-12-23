@@ -1,6 +1,6 @@
 # tools/smoke-installer.ps1 - tries the installer like a person would, on the CI runner (Windows PowerShell 5.1):
 #  1. silent install in a folder of the runner: files, shortcut in the Start menu, entry in "Installed apps"
-#  2. install again while the program runs (an update): the installer must close it and replace the files
+#  2. install again while the program runs (an update): the installer must close it and replace the files, then start the program ("Launch" box of the last page)
 #  3. the installed program starts (invented numbers) and shows its window (screenshot)
 #  4. silent uninstall with a test rule of the firewall, a test start-up task and the certificates of the remote present:
 #     nothing must be left (files, shortcut, entry, program, rules, task, certificates)
@@ -24,9 +24,16 @@ $logOne = Join-Path $env:RUNNER_TEMP 'zw-setup-1.log'
 $logTwo = Join-Path $env:RUNNER_TEMP 'zw-setup-2.log'
 $logUn = Join-Path $env:RUNNER_TEMP 'zw-uninstall.log'
 
-function Run-Setup([string]$log) {
+function Run-Setup([string]$log, [string[]]$Extra = @()) {
     $t0 = Get-Date
-    $p = Start-Process -FilePath $Setup -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', ('/DIR="' + $Dir + '"'), ('/LOG="' + $log + '"')) -Wait -PassThru
+    $setupArgs = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', ('/DIR="' + $Dir + '"'), ('/LOG="' + $log + '"')) + $Extra
+    # no -Wait: the program that Setup starts at the end ("Launch" box) must not be waited for
+    $p = Start-Process -FilePath $Setup -ArgumentList $setupArgs -PassThru
+    $null = $p.Handle   # keeps the handle open: without it PowerShell 5.1 cannot give the exit code of a process that has ended
+    if (-not $p.WaitForExit(300000)) {
+        try { $p.Kill() } catch { }
+        return @{ Code = -1; Seconds = 300 }
+    }
     return @{ Code = $p.ExitCode; Seconds = [int]((Get-Date) - $t0).TotalSeconds }
 }
 function Show-Log([string]$log) {
@@ -40,6 +47,7 @@ $r = Run-Setup $logOne
 Check ($r.Code -eq 0) ('installed in ' + $r.Seconds + ' s') ('the installer stopped with code ' + $r.Code)
 if ($r.Code -ne 0) { Show-Log $logOne }
 Check (Test-Path $exe) 'ZerkiWatch.exe is in the folder' 'ZerkiWatch.exe is missing'
+Check (@(Get-Process -Name 'ZerkiWatch' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }).Count -eq 0) 'a silent install does not start the program' 'a silent install started the program (it must not)'
 Check (Test-Path (Join-Path $Dir 'unins000.exe')) 'the uninstaller is there' 'the uninstaller is missing'
 Check (Test-Path (Join-Path $Dir 'cleanup-app.ps1')) 'the cleaning script is there' 'the cleaning script is missing'
 Check (Test-Path (Join-Path $Dir 'LICENSE')) 'the licence is there' 'the licence is missing'
@@ -66,13 +74,32 @@ Start-Sleep -Seconds 8
 $running.Refresh()
 Check (-not $running.HasExited) 'the program runs (it will be in the way of the update)' 'the program did not stay running'
 $ErrorActionPreference = $eap
-$r = Run-Setup $logTwo
+# /LAUNCH=1 stands for the box "Launch ZerkiWatch 8" of the last page (a silent install never starts the program by itself); /APPARGS gives the program the demo mode
+$r = Run-Setup $logTwo @('/LAUNCH=1', '/APPARGS="--demo --lang fr --no-bar"')
 Check ($r.Code -eq 0) ('updated in ' + $r.Seconds + ' s while the program was running') ('the update stopped with code ' + $r.Code)
 if ($r.Code -ne 0) { Show-Log $logTwo }
 $running.Refresh()
 Check $running.HasExited 'the installer closed the running program' 'the running program was not closed by the update'
 if (-not $running.HasExited) { $running.Kill() }
 Check (Test-Path $exe) 'ZerkiWatch.exe is still in the folder after the update' 'ZerkiWatch.exe is gone after the update'
+
+# the "Launch" box: the program must be started by the installer itself (the first version of the installer failed here on a real PC: error 740, the program asks for administrator rights).
+# The runner has no UAC, so this cannot show error 740 again; it shows that the line of [Run] works and that a silent install without /LAUNCH=1 does not start anything (step 1).
+$ErrorActionPreference = 'Continue'
+$started = $null
+$until = (Get-Date).AddSeconds(25)
+while (((Get-Date) -lt $until) -and ($null -eq $started)) {
+    $started = @(Get-Process -Name 'ZerkiWatch' -ErrorAction SilentlyContinue | Where-Object { ($_.Id -ne $running.Id) -and ($_.Path -eq $exe) }) | Select-Object -First 1
+    if ($null -eq $started) { Start-Sleep -Milliseconds 500 }
+}
+Check ($null -ne $started) 'the installer started the program at the end (box "Launch")' 'the installer did not start the program at the end (box "Launch")'
+if ($null -ne $started) {
+    Start-Sleep -Seconds 6
+    $started.Refresh()
+    Check (-not $started.HasExited) 'the program started by the installer stays running' 'the program started by the installer stopped by itself'
+    try { $started.Kill(); [void]$started.WaitForExit(8000) } catch { }
+}
+$ErrorActionPreference = $eap
 
 # 3. the installed program
 $ErrorActionPreference = 'Continue'

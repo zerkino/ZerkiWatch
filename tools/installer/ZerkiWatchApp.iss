@@ -34,6 +34,8 @@ SolidCompression=yes
 LZMAUseSeparateProcess=yes
 LZMANumBlockThreads=4
 WizardStyle=modern
+; the language of Windows is used when Setup has it (no question to answer first); the language box only shows up for another language
+ShowLanguageDialog=auto
 ; a running ZerkiWatch is closed by PrepareToInstall below (it stays near the clock when its window is closed, so the usual "close the applications" would not reach it)
 CloseApplications=no
 
@@ -60,9 +62,18 @@ Name: "{autoprograms}\ZerkiWatch 8"; Filename: "{app}\ZerkiWatch.exe"
 Name: "{autodesktop}\ZerkiWatch 8"; Filename: "{app}\ZerkiWatch.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\ZerkiWatch.exe"; Description: "{cm:LaunchProgram,ZerkiWatch 8}"; Flags: nowait postinstall skipifsilent
+; runascurrentuser: Setup is administrator already and the program asks for that too (its manifest says requireAdministrator). Without this flag the box of the last page starts the program
+; with the rights of the person who double-clicked Setup (no administrator rights) and Windows refuses it: "CreateProcess failed; code 740".
+; The silent test passes /LAUNCH=1 (and /APPARGS="--demo ..." for the program), see LaunchAfterInstall below.
+Filename: "{app}\ZerkiWatch.exe"; Parameters: "{param:APPARGS|}"; Description: "{cm:LaunchProgram,ZerkiWatch 8}"; Flags: nowait postinstall runascurrentuser; Check: LaunchAfterInstall
 
 [Code]
+// The box of the last page decides. A silent install (an update, a deployment) never opens a window by itself, unless /LAUNCH=1 is given (the automatic test does).
+function LaunchAfterInstall: Boolean;
+begin
+  Result := (not WizardSilent) or (ExpandConstant('{param:LAUNCH|0}') = '1');
+end;
+
 // True when the PowerShell version of ZerkiWatch is installed too (its installer has another AppId): what both versions share is then left alone.
 function OldVersionInstalled: Boolean;
 begin
