@@ -20,6 +20,9 @@ public readonly record struct PxRect(int X, int Y, int Width, int Height)
     }
 }
 
+/// <summary>What <see cref="BarGeometry.Dock"/> works out: the size factor of the bar, where it goes, and whether it is shown at all.</summary>
+public readonly record struct DockPlan(double Scale, PxPoint Position, bool Visible);
+
 /// <summary>Where the floating bar and the widget may sit on the screens: pure calculations, so that they can be tested.</summary>
 public static class BarGeometry
 {
@@ -91,6 +94,41 @@ public static class BarGeometry
         int x = work.Right - width - clockGap;
         if (x < work.X) x = work.X + margin;
         return new PxPoint(x, y);
+    }
+
+    /// <summary>Smallest and largest size factor of a bar built into the taskbar (the taskbar decides, within these limits).</summary>
+    public const double DockMinScale = 0.6;
+
+    public const double DockMaxScale = 1.3;
+
+    /// <summary>
+    /// The bar built into a horizontal taskbar: as high as the taskbar less a margin above and below (size factor between
+    /// <see cref="DockMinScale"/> and <see cref="DockMaxScale"/>), centered in it, against the notification area (icons and clock) on its left.
+    /// Null when the taskbar is on a side of the screen: the bar then stays where it is.
+    /// A taskbar that hides itself (less than half of it is left on the screen) takes the bar away with it: <see cref="DockPlan.Visible"/> is false.
+    /// </summary>
+    /// <param name="taskbar">The rectangle of the taskbar.</param>
+    /// <param name="screen">The whole screen of that taskbar.</param>
+    /// <param name="notifyLeft">Left edge of the notification area; null when Windows does not tell.</param>
+    /// <param name="contentWidth">Width of the bar at its normal size (size factor 1), in pixels.</param>
+    /// <param name="contentHeight">Height of the bar at its normal size (size factor 1), in pixels.</param>
+    /// <param name="margin">Space kept above and below the bar (twice that between the bar and the notification area).</param>
+    /// <param name="fallbackGap">Width of the notification area when Windows does not tell where it starts.</param>
+    public static DockPlan? Dock(PxRect taskbar, PxRect screen, int? notifyLeft, double contentWidth, double contentHeight, int margin, int fallbackGap)
+    {
+        if (taskbar.Width <= 0 || taskbar.Height <= 0 || taskbar.Height > taskbar.Width || contentWidth < 1 || contentHeight < 1) return null;
+        PxRect shown = taskbar.Intersect(screen);
+        if (shown.Height * 2 < taskbar.Height) return new DockPlan(1.0, new PxPoint(taskbar.X, taskbar.Y), false);
+
+        double scale = Math.Min(DockMaxScale, Math.Max(DockMinScale, (taskbar.Height - 2.0 * margin) / contentHeight));
+        // the size the window will have (the same rounding as the window itself: a pixel more would cut the bar)
+        int width = (int)Math.Ceiling(contentWidth * scale - 0.02);
+        int height = (int)Math.Ceiling(contentHeight * scale - 0.02);
+        int clockStart = notifyLeft ?? taskbar.Right - fallbackGap;
+        int x = clockStart - width - 2 * margin;
+        if (x < taskbar.X + margin) x = taskbar.X + margin;
+        int y = taskbar.Y + (taskbar.Height - height) / 2;
+        return new DockPlan(scale, new PxPoint(x, y), true);
     }
 
     /// <summary>First place of the widget: top right of the screen, under the top edge.</summary>

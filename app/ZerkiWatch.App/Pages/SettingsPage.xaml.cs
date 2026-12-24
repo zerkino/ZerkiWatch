@@ -77,6 +77,9 @@ public sealed partial class SettingsPage : UserControl
 
     public event Action<bool>? BarTopChanged;
 
+    /// <summary>The bar is built into the taskbar (or free again).</summary>
+    public event Action<bool>? BarDockChanged;
+
     /// <summary>One of the three sizes was chosen (0.85, 1 or 1.25).</summary>
     public event Action<double>? BarScaleChosen;
 
@@ -139,6 +142,10 @@ public sealed partial class SettingsPage : UserControl
         BarTopSwitch.Toggled += (_, _) =>
         {
             if (!_loading) BarTopChanged?.Invoke(BarTopSwitch.IsOn);
+        };
+        BarDockSwitch.Toggled += (_, _) =>
+        {
+            if (!_loading) BarDockChanged?.Invoke(BarDockSwitch.IsOn);
         };
         BarSizeBox.SelectionChanged += (_, _) =>
         {
@@ -405,6 +412,8 @@ public sealed partial class SettingsPage : UserControl
             BarShowLabel.Text = Lang.T("menu.bar_show");
             BarCompactLabel.Text = Lang.T("menu.compact");
             BarTopLabel.Text = Lang.T("menu.top");
+            BarDockLabel.Text = Lang.T("menu.dock");
+            BarDockHint.Text = Lang.T("set.dock_hint");
             BarSizeLabel.Text = Lang.T("menu.size");
             BarResetButton.Content = Lang.T("menu.reset");
             BarItemsLabel.Text = Lang.T("menu.items");
@@ -452,6 +461,7 @@ public sealed partial class SettingsPage : UserControl
         AutomationProperties.SetName(BarShowSwitch, BarShowLabel.Text);
         AutomationProperties.SetName(BarCompactSwitch, BarCompactLabel.Text);
         AutomationProperties.SetName(BarTopSwitch, BarTopLabel.Text);
+        AutomationProperties.SetName(BarDockSwitch, BarDockLabel.Text);
         AutomationProperties.SetName(BarSizeBox, BarSizeLabel.Text);
         AutomationProperties.SetName(WidgetShowSwitch, WidgetShowLabel.Text);
         AutomationProperties.SetName(WidgetTopSwitch, WidgetTopLabel.Text);
@@ -474,6 +484,10 @@ public sealed partial class SettingsPage : UserControl
             BarShowSwitch.IsOn = settings.BarVisible;
             BarCompactSwitch.IsOn = settings.Compact;
             BarTopSwitch.IsOn = settings.Top;
+            BarDockSwitch.IsOn = settings.Dock;
+            BarDockHint.Visibility = settings.Dock ? Visibility.Visible : Visibility.Collapsed;
+            BarSizeBox.IsEnabled = !settings.Dock;   // built into the taskbar, its height decides the size
+            BarTopSwitch.IsEnabled = !settings.Dock;   // and it is always in front of it
             foreach (KeyValuePair<BarItem, CheckBox> pair in _barBoxes) pair.Value.IsChecked = settings.Has(pair.Key);
             FillSizes(BarSizeBox, settings.Scale);
             RebuildPreview();

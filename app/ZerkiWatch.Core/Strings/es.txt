@@ -80,3 +80,4 @@ set.hotkey_combo=Combinación de teclas
 set.hotkey_hint=Pulse esta combinación en cualquier lugar de Windows para cortar o restablecer Internet de golpe.
 set.hotkey_taken=El atajo {0} ya lo usa otro programa. Elija otra combinación.
 set.cumul_hint=Suma lo que usa cada programa, día tras día, para la clasificación de la pestaña Historial. Desactívelo para dejar de registrar.
+set.dock_hint=Integrada en la barra de tareas, la barra toma su altura y se coloca a la izquierda del reloj: su tamaño y su posición son automáticos. Desactive la opción para liberarla.

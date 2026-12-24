@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using ZerkiWatch.Core.Bar;
 
 namespace ZerkiWatch.Bar;
 
@@ -236,6 +237,24 @@ internal static class Native
             IntPtr tray = FindWindowEx(taskbar, IntPtr.Zero, "TrayNotifyWnd", null);
             if (tray == IntPtr.Zero) return null;
             return GetWindowRect(tray, out Rect r) ? r.Left : null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The taskbar of the main screen: its rectangle and the left edge of its notification area (icons and clock), in pixels. Null when Windows does not tell.</summary>
+    public static (PxRect Bar, int? NotifyLeft)? Taskbar()
+    {
+        try
+        {
+            IntPtr taskbar = FindWindow("Shell_TrayWnd", null);
+            if (taskbar == IntPtr.Zero || !GetWindowRect(taskbar, out Rect r)) return null;
+            int? notify = null;
+            IntPtr tray = FindWindowEx(taskbar, IntPtr.Zero, "TrayNotifyWnd", null);
+            if (tray != IntPtr.Zero && GetWindowRect(tray, out Rect t)) notify = t.Left;
+            return (new PxRect(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top), notify);
         }
         catch (Exception)
         {

@@ -35,6 +35,7 @@ internal abstract class FloatingWindow : Window
     private bool _top;
     private bool _wanted;
     private bool _suppressed;
+    private bool _dockHidden;
     private double _lastDpi = 1.0;
     private bool _pressed;
     private bool _mouse;
@@ -130,8 +131,39 @@ internal abstract class FloatingWindow : Window
         {
             _top = value;
             if (AppWindow.Presenter is OverlappedPresenter presenter) presenter.IsAlwaysOnTop = value;
-            if (IsShown) Native.Raise(_hwnd, value);
+            if (IsShown) Native.Raise(_hwnd, value || ForceTop);
         }
+    }
+
+    /// <summary>The window may be pulled somewhere else with the mouse (not when it is built into the taskbar).</summary>
+    protected virtual bool CanMove => true;
+
+    /// <summary>The size may be changed with Ctrl + wheel (not when the taskbar decides it).</summary>
+    protected virtual bool CanResize => true;
+
+    /// <summary>Above the other windows even when the user did not ask for it (a bar built into the taskbar would be hidden behind it).</summary>
+    protected bool ForceTop { get; set; }
+
+    /// <summary>Size of the content at its normal size (size factor 1), in layout units.</summary>
+    protected double ContentWidth => _contentWidth;
+
+    protected double ContentHeight => _contentHeight;
+
+    /// <summary>Zoom of the screen where the window is (1.0 = 100 %).</summary>
+    protected double ScreenZoom => Native.Dpi(_hwnd);
+
+    /// <summary>Brings the window above the others now (after <see cref="ForceTop"/> changed).</summary>
+    protected void RaiseNow()
+    {
+        if (IsShown) Native.Raise(_hwnd, _top || ForceTop);
+    }
+
+    /// <summary>The window goes away for a reason of its own (the taskbar that holds it hides itself), apart from what the user and the full screen applications decide.</summary>
+    protected void SetDockHidden(bool hidden)
+    {
+        if (_dockHidden == hidden) return;
+        _dockHidden = hidden;
+        Refresh();
     }
 
     /// <summary>True when a click at this place (in window units, from the top left corner) must be told as <see cref="ToggleRequested"/>.</summary>
@@ -248,14 +280,14 @@ internal abstract class FloatingWindow : Window
 
     private void Refresh()
     {
-        bool show = _wanted && !_suppressed;
+        bool show = _wanted && !_suppressed && !_dockHidden;
         if (show == IsShown) return;
         IsShown = show;
         if (show)
         {
             EnsureOnScreen();
             Native.ShowNoActivate(_hwnd);
-            Native.Raise(_hwnd, _top);
+            Native.Raise(_hwnd, _top || ForceTop);
             OnShown();
             AppLog.Info("floating window shown: " + Title + " at " + AppWindow.Position.X + "," + AppWindow.Position.Y + " size " + AppWindow.Size.Width + "x" + AppWindow.Size.Height + " zoom " + Native.Dpi(_hwnd).ToString("0.00") + " " + Native.Describe(_hwnd));
         }
@@ -267,10 +299,10 @@ internal abstract class FloatingWindow : Window
     }
 
     /// <summary>Once a second: stays above the other windows (the taskbar jumps over it when it is clicked) and comes back when its screen has gone.</summary>
-    public void Keep()
+    public virtual void Keep()
     {
         if (!IsShown) return;
-        if (_top && !_pressed && !Ui.Held) Native.Raise(_hwnd, true);   // not over a menu that is open: the menu would end up under the window
+        if ((_top || ForceTop) && !_pressed && !Ui.Held) Native.Raise(_hwnd, true);   // not over a menu that is open: the menu would end up under the window
         _keepTicks++;
         if (_keepTicks == 3) AppLog.Info("floating window state: " + Title + " " + Native.Describe(_hwnd));
         if (_keepTicks % 5 == 0) EnsureOnScreen();
@@ -392,6 +424,7 @@ internal abstract class FloatingWindow : Window
             if (Math.Abs(dx) < DragDip * dpi && Math.Abs(dy) < DragDip * dpi) return false;
             _dragging = true;
         }
+        if (!CanMove) return true;   // built into the taskbar: the gesture counts as a drag (it is not a click), but nothing moves
         SizeInt32 size = AppWindow.Size;
         var wanted = new PxRect(_pressWindow.X + dx, _pressWindow.Y + dy, size.Width, size.Height);
         PxRect area = BarGeometry.NearestArea(wanted, WorkAreas());
@@ -415,13 +448,13 @@ internal abstract class FloatingWindow : Window
         if (!_pressed) return;
         Drag();
         bool wasDrag = _dragging;
-        if (wasDrag) AppLog.Info("drag of " + Title + " ended: " + _events + " pointer events, " + _ticks + " ticks, at " + AppWindow.Position.X + "," + AppWindow.Position.Y);
+        if (wasDrag && CanMove) AppLog.Info("drag of " + Title + " ended: " + _events + " pointer events, " + _ticks + " ticks, at " + AppWindow.Position.X + "," + AppWindow.Position.Y);
         EndWithoutClick();
         try { _root.ReleasePointerCaptures(); }
         catch (Exception) { }
         if (wasDrag)
         {
-            Moved?.Invoke();
+            if (CanMove) Moved?.Invoke();
             return;
         }
 
@@ -455,7 +488,7 @@ internal abstract class FloatingWindow : Window
     /// <summary>Ctrl + wheel: bigger or smaller, by steps of 5 %.</summary>
     private void OnWheel(object sender, PointerRoutedEventArgs e)
     {
-        if ((e.KeyModifiers & Windows.System.VirtualKeyModifiers.Control) == 0) return;
+        if ((e.KeyModifiers & Windows.System.VirtualKeyModifiers.Control) == 0 || !CanResize) return;
         int delta = e.GetCurrentPoint(_root).Properties.MouseWheelDelta;
         if (delta == 0) return;
         e.Handled = true;

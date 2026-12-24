@@ -80,3 +80,4 @@ set.hotkey_combo=Key combination
 set.hotkey_hint=Press this combination anywhere in Windows to cut or restore Internet at once.
 set.hotkey_taken=The shortcut {0} is already used by another program. Choose another combination.
 set.cumul_hint=Adds up what each program uses, day after day, for the ranking in the History tab. Turn it off to stop recording.
+set.dock_hint=Built into the taskbar, the bar takes its height and sits left of the clock: its size and place are automatic. Turn the option off to set it free.

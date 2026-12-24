@@ -16,6 +16,7 @@ public class BarSettingsTests
         Assert.True(s.Top);
         Assert.True(s.BarVisible);
         Assert.False(s.Compact);
+        Assert.False(s.Dock);
         Assert.False(s.WidgetVisible);
         Assert.Null(s.X);
         Assert.Null(s.Y);
@@ -37,6 +38,27 @@ public class BarSettingsTests
         Assert.Equal(40, s.WidgetX);
         Assert.Equal(60, s.WidgetY);
         Assert.Equal(BarSettings.MiniItems, s.Items);
+        Assert.True(s.Dock);
+    }
+
+    [Fact]
+    public void TheDockChoiceRoundTripsAndLeavesThePlaceAlone()
+    {
+        var c = new ConfigFile("x");
+        c.Parse("X=-20\nY=700\nScale=1.25\n");
+        var s = BarSettings.Load(c);
+        s.Dock = true;
+        s.Save(c);
+        Assert.Equal("1", c.Get("Dock"));
+        BarSettings back = BarSettings.Load(c);
+        Assert.True(back.Dock);
+        Assert.Equal(-20, back.X);   // the place and the size of the free bar are kept for later
+        Assert.Equal(700, back.Y);
+        Assert.Equal(1.25, back.Scale);
+        back.Dock = false;
+        back.Save(c);
+        Assert.Equal("0", c.Get("Dock"));
+        Assert.False(BarSettings.Load(c).Dock);
     }
 
     [Theory]
@@ -269,6 +291,80 @@ public class BarGeometryTests
     {
         PxPoint p = BarGeometry.DefaultPosition(900, 46, new PxRect(0, 0, 1000, 768), new PxRect(0, 0, 1000, 768), 12, 240);
         Assert.Equal(12, p.X);
+    }
+
+    // A taskbar of 48 px at the bottom of a 1024 x 768 screen, notification area from x = 790, bar of 737 x 46 at normal size (what the test machine has).
+    private static readonly PxRect SmallScreen = new(0, 0, 1024, 768);
+    private static readonly PxRect SmallTaskbar = new(0, 720, 1024, 48);
+
+    [Fact]
+    public void TheDockedBarTakesTheHeightOfTheTaskbarAndSitsLeftOfTheClock()
+    {
+        DockPlan? found = BarGeometry.Dock(SmallTaskbar, SmallScreen, 790, 737, 46, 4, 260);
+        Assert.NotNull(found);
+        DockPlan plan = found!.Value;
+        Assert.True(plan.Visible);
+        Assert.Equal((48 - 8) / 46.0, plan.Scale, 6);
+        Assert.Equal(790 - 641 - 8, plan.Position.X);   // 641 px wide once made smaller, 8 px from the icons
+        Assert.Equal(720 + (48 - 40) / 2, plan.Position.Y);   // 40 px high, centred
+    }
+
+    [Fact]
+    public void TheDockedBarNeverGetsHugeOrTiny()
+    {
+        DockPlan tall = BarGeometry.Dock(new PxRect(0, 1000, 1920, 120), new PxRect(0, 0, 1920, 1120), 1700, 737, 46, 4, 260)!.Value;
+        Assert.Equal(BarGeometry.DockMaxScale, tall.Scale);
+        DockPlan thin = BarGeometry.Dock(new PxRect(0, 744, 1024, 24), SmallScreen, 790, 737, 46, 4, 260)!.Value;
+        Assert.Equal(BarGeometry.DockMinScale, thin.Scale);
+        Assert.True(thin.Visible);
+    }
+
+    [Fact]
+    public void TheDockedBarKeepsAwayFromTheLeftEdgeOfTheTaskbar()
+    {
+        // the clock is so far to the left that the bar would start off the screen
+        DockPlan plan = BarGeometry.Dock(SmallTaskbar, SmallScreen, 300, 737, 46, 4, 260)!.Value;
+        Assert.Equal(4, plan.Position.X);
+    }
+
+    [Fact]
+    public void WithoutTheStartOfTheNotificationAreaAFixedWidthIsLeftForIt()
+    {
+        DockPlan plan = BarGeometry.Dock(SmallTaskbar, SmallScreen, null, 737, 46, 4, 260)!.Value;
+        Assert.Equal(1024 - 260 - 641 - 8, plan.Position.X);
+    }
+
+    [Fact]
+    public void ATaskbarAtTheTopWorksTheSame()
+    {
+        DockPlan plan = BarGeometry.Dock(new PxRect(0, 0, 1024, 48), SmallScreen, 790, 737, 46, 4, 260)!.Value;
+        Assert.Equal((48 - 8) / 46.0, plan.Scale, 6);
+        Assert.Equal(4, plan.Position.Y);
+    }
+
+    [Fact]
+    public void ATaskbarOnASideOfTheScreenLeavesTheBarWhereItIs()
+    {
+        Assert.Null(BarGeometry.Dock(new PxRect(0, 0, 48, 768), SmallScreen, null, 737, 46, 4, 260));
+        Assert.Null(BarGeometry.Dock(new PxRect(976, 0, 48, 768), SmallScreen, null, 737, 46, 4, 260));
+    }
+
+    [Fact]
+    public void ATaskbarThatHidesItselfTakesTheBarAway()
+    {
+        // 2 px of it are left on the screen
+        DockPlan hidden = BarGeometry.Dock(new PxRect(0, 766, 1024, 48), SmallScreen, 790, 737, 46, 4, 260)!.Value;
+        Assert.False(hidden.Visible);
+        // half of it or more is on the screen: the bar is there
+        Assert.True(BarGeometry.Dock(new PxRect(0, 744, 1024, 48), SmallScreen, 790, 737, 46, 4, 260)!.Value.Visible);
+    }
+
+    [Theory]
+    [InlineData(0.0, 46.0)]
+    [InlineData(737.0, 0.0)]
+    public void ABarWithoutASizeIsNotPlaced(double width, double height)
+    {
+        Assert.Null(BarGeometry.Dock(SmallTaskbar, SmallScreen, 790, width, height, 4, 260));
     }
 
     [Fact]

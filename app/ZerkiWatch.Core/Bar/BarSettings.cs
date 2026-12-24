@@ -46,6 +46,12 @@ public sealed class BarSettings
     /// <summary>The slim style: one line, no curves and no gauges under the numbers.</summary>
     public bool Compact { get; set; }
 
+    /// <summary>
+    /// Built into the taskbar (key <c>Dock</c>, the same as the PowerShell version): next to the clock, as high as the taskbar, size and place chosen by it.
+    /// The size and the place of <see cref="Scale"/>, <see cref="X"/> and <see cref="Y"/> are kept for when the bar is free again.
+    /// </summary>
+    public bool Dock { get; set; }
+
     public bool WidgetVisible { get; set; }
 
     /// <summary>Size factor of the desktop widget (0.5 to 2), apart from the one of the bar.</summary>
@@ -121,6 +127,7 @@ public sealed class BarSettings
         s.Top = config.GetBool("Top", true);
         s.BarVisible = config.Get("Bar") != "0";
         s.Compact = config.GetBool("BarCompact", false);
+        s.Dock = config.GetBool("Dock", false);
         s.WidgetVisible = config.GetBool("Widget", false);
         List<BarItem> items = ParseItems(config.Get("Items"));
         if (items.Count > 0) s.Items = items;
@@ -155,6 +162,7 @@ public sealed class BarSettings
         config.SetBool("Bar", BarVisible);
         config.Set("Items", string.Join(",", Items.Select(KeyOf)));
         config.SetBool("BarCompact", Compact);
+        config.SetBool("Dock", Dock);
         config.SetBool("Widget", WidgetVisible);
         config.Set("WScale", WidgetScale.ToString("0.##", inv));
         config.SetBool("WTop", WidgetTop);

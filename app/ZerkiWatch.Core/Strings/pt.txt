@@ -80,3 +80,4 @@ set.hotkey_combo=Combinação de teclas
 set.hotkey_hint=Prima esta combinação em qualquer parte do Windows para desligar ou restaurar a Internet de imediato.
 set.hotkey_taken=O atalho {0} já está a ser usado por outro programa. Escolha outra combinação.
 set.cumul_hint=Soma o que cada programa utiliza, dia após dia, para a classificação do separador Histórico. Desative-o para deixar de registar.
+set.dock_hint=Integrada na barra de tarefas, a barra assume a sua altura e fica à esquerda do relógio: o tamanho e a posição são automáticos. Desative a opção para a libertar.

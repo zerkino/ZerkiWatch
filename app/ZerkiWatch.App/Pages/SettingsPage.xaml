@@ -68,6 +68,14 @@
                             <ComboBox x:Name="BarSizeBox" Grid.Column="1" MinWidth="150" />
                         </Grid>
                         <Button x:Name="BarResetButton" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Right" Padding="14,7" />
+                        <Grid Grid.Row="2" Grid.Column="1" ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="BarDockLabel" Grid.Column="0" FontSize="13" Foreground="{StaticResource ZwText}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <ToggleSwitch x:Name="BarDockSwitch" Grid.Column="1" OnContent="" OffContent="" MinWidth="0" Margin="0,0,-8,0" />
+                        </Grid>
                     </Grid>
                     <StackPanel Spacing="8">
                         <TextBlock x:Name="BarItemsLabel" Style="{StaticResource ZwTitleStyle}" />
@@ -85,6 +93,7 @@
                         </Grid>
                     </StackPanel>
                     <TextBlock x:Name="BarHint" FontSize="12" Foreground="{StaticResource ZwMuted}" TextWrapping="Wrap" />
+                    <TextBlock x:Name="BarDockHint" FontSize="12" Foreground="{StaticResource ZwAmber}" TextWrapping="Wrap" Visibility="Collapsed" />
                 </StackPanel>
             </Border>
 

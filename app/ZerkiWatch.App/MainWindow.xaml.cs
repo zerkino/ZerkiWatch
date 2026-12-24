@@ -71,6 +71,7 @@ public sealed partial class MainWindow : Window
         History,
         Remote,
         Wizard,
+        BarDock,
         LangBase = 100,
         BarItemBase = 200,
     }
@@ -234,6 +235,7 @@ public sealed partial class MainWindow : Window
         SettingsView.BarShownChanged += SetBarShown;
         SettingsView.BarCompactChanged += SetBarCompact;
         SettingsView.BarTopChanged += SetBarTop;
+        SettingsView.BarDockChanged += SetBarDock;
         SettingsView.BarScaleChosen += SetBarScale;
         SettingsView.BarItemsChanged += SetBarItems;
         SettingsView.BarResetRequested += ResetBar;
@@ -330,6 +332,7 @@ public sealed partial class MainWindow : Window
         _single?.ListenForShow(() => Post(ShowMain));
 
         _bar.PlaceAt(_barSettings.X, _barSettings.Y);
+        _bar.Dock = _barSettings.Dock;   // built into the taskbar: it goes there before it is shown, so it does not jump
         _bar.SetWanted(_barSettings.BarVisible);
         _widget.PlaceAt(_barSettings.WidgetX, _barSettings.WidgetY);
         _widget.SetWanted(_barSettings.WidgetVisible);
@@ -616,16 +619,17 @@ public sealed partial class MainWindow : Window
         double scale = _barSettings.Scale;
         var sizes = new List<TrayMenuItem>
         {
-            new() { Id = (int)Cmd.BarSmall, Text = Lang.T("menu.small"), Checked = Math.Abs(scale - SmallScale) < 0.02 },
-            new() { Id = (int)Cmd.BarNormal, Text = Lang.T("menu.normal"), Checked = Math.Abs(scale - NormalScale) < 0.02 },
-            new() { Id = (int)Cmd.BarBig, Text = Lang.T("menu.big"), Checked = Math.Abs(scale - BigScale) < 0.02 },
+            new() { Id = (int)Cmd.BarSmall, Text = Lang.T("menu.small"), Checked = Math.Abs(scale - SmallScale) < 0.02, Enabled = !_barSettings.Dock },
+            new() { Id = (int)Cmd.BarNormal, Text = Lang.T("menu.normal"), Checked = Math.Abs(scale - NormalScale) < 0.02, Enabled = !_barSettings.Dock },
+            new() { Id = (int)Cmd.BarBig, Text = Lang.T("menu.big"), Checked = Math.Abs(scale - BigScale) < 0.02, Enabled = !_barSettings.Dock },
         };
 
         return new List<TrayMenuItem>
         {
             new() { Id = (int)Cmd.BarShow, Text = Lang.T("menu.bar_show"), Checked = _barSettings.BarVisible },
             new() { Id = (int)Cmd.BarCompact, Text = Lang.T("menu.compact"), Checked = _barSettings.Compact },
-            new() { Id = (int)Cmd.BarTop, Text = Lang.T("menu.top"), Checked = _barSettings.Top },
+            new() { Id = (int)Cmd.BarTop, Text = Lang.T("menu.top"), Checked = _barSettings.Top, Enabled = !_barSettings.Dock },
+            new() { Id = (int)Cmd.BarDock, Text = Lang.T("menu.dock"), Checked = _barSettings.Dock },
             new() { Text = Lang.T("menu.items"), Children = content },
             new() { Text = Lang.T("menu.size"), Children = sizes },
             new() { Id = (int)Cmd.BarReset, Text = Lang.T("menu.reset") },
@@ -713,6 +717,7 @@ public sealed partial class MainWindow : Window
             case Cmd.BarShow: SetBarShown(!_barSettings.BarVisible); break;
             case Cmd.BarCompact: SetBarCompact(!_barSettings.Compact); break;
             case Cmd.BarTop: SetBarTop(!_barSettings.Top); break;
+            case Cmd.BarDock: SetBarDock(!_barSettings.Dock); break;
             case Cmd.BarSmall: SetBarScale(SmallScale); break;
             case Cmd.BarNormal: SetBarScale(NormalScale); break;
             case Cmd.BarBig: SetBarScale(BigScale); break;
@@ -794,8 +799,26 @@ public sealed partial class MainWindow : Window
     private void SetBarScale(double scale)
     {
         _barSettings.Scale = BarSettings.ClampScale(scale);
-        _bar.Scale = _barSettings.Scale;
+        if (!_barSettings.Dock) _bar.Scale = _barSettings.Scale;   // built into the taskbar, its height decides: the choice is kept for later
         RememberBarPlace();
+        SaveBar();
+    }
+
+    /// <summary>Built into the taskbar (next to the clock, as high as it) or free again, with the size and the place it had.</summary>
+    private void SetBarDock(bool on)
+    {
+        if (_barSettings.Dock == on)
+        {
+            SettingsView.LoadBar(_barSettings);
+            return;
+        }
+        _barSettings.Dock = on;
+        _bar.Dock = on;
+        if (!on)
+        {
+            _bar.Scale = _barSettings.Scale;
+            _bar.PlaceAt(_barSettings.X, _barSettings.Y);
+        }
         SaveBar();
     }
 
@@ -819,6 +842,12 @@ public sealed partial class MainWindow : Window
 
     private void ResetBar()
     {
+        if (_barSettings.Dock)
+        {
+            _barSettings.Dock = false;
+            _bar.Dock = false;
+            _bar.Scale = _barSettings.Scale;
+        }
         _barSettings.X = null;
         _barSettings.Y = null;
         _bar.PlaceDefault();
@@ -828,6 +857,7 @@ public sealed partial class MainWindow : Window
     /// <summary>The bar was dragged: its place is kept for the next start.</summary>
     private void OnBarMoved()
     {
+        if (_barSettings.Dock) return;   // the place belongs to the taskbar; the free place is kept for later
         RememberBarPlace(true);
         SaveBar();
     }
@@ -843,6 +873,7 @@ public sealed partial class MainWindow : Window
     /// <summary>The place is saved once the bar has been moved (or when a size change moved it); until then it is the default one, worked out again at each start.</summary>
     private void RememberBarPlace(bool force = false)
     {
+        if (_barSettings.Dock) return;
         if (!force && _barSettings.X == null) return;
         PointInt32 at = _bar.Position;
         _barSettings.X = at.X;

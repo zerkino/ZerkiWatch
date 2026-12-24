@@ -31,6 +31,7 @@ on:
       - 'tools/smoke-history.ps1'
       - 'tools/smoke-hotkey.ps1'
       - 'tools/smoke-welcome.ps1'
+      - 'tools/smoke-dock.ps1'
       - 'tools/zw-input.ps1'
       - 'tools/smoke-remote.ps1'
       - 'tools/remote-browser-test.js'
@@ -121,6 +122,9 @@ jobs:
             @{ Name = 'demo-settings-about-uptodate'; Args = '--demo --tab settings --scroll 3000 --update uptodate --lang en'; Wait = 10 },
             @{ Name = 'demo-settings-about-offline'; Args = '--demo --tab settings --scroll 3000 --update offline --lang de'; Wait = 10 },
             @{ Name = 'demo-settings-about-narrow'; Args = '--demo --tab settings --scroll 3000 --update newer --size 820x700 --lang it'; Wait = 10 },
+            @{ Name = 'demo-bar-docked'; Args = '--demo --bar --tray --lang fr'; Title = $bar; Zoom = 2; Margin = 30; Wait = 8; Config = 'Dock=1' },
+            @{ Name = 'demo-settings-dock'; Args = '--demo --tab settings --lang en'; Wait = 10; Config = 'Dock=1' },
+            @{ Name = 'demo-settings-dock-narrow'; Args = '--demo --tab settings --size 820x700 --lang de'; Wait = 10; Config = 'Dock=1' },
             @{ Name = 'demo-welcome'; Args = '--demo --welcome --lang fr'; Wait = 12 },
             @{ Name = 'demo-welcome-de'; Args = '--demo --welcome --lang de'; Wait = 12 },
             @{ Name = 'demo-toast'; Args = '--demo --toast --tray --lang fr'; Title = $toast; Zoom = 2; Margin = 8; Wait = 7 },
@@ -168,6 +172,11 @@ jobs:
         continue-on-error: true
         shell: powershell
         run: powershell -ExecutionPolicy Bypass -File tools\smoke-welcome.ps1 -Exe "$PWD\publish\ZerkiWatch.exe"
+      - name: Bar built into the taskbar used like a person would (next to the clock, as high as the taskbar, cannot be dragged, the switch of the Settings tab frees it and puts it back)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File tools\smoke-dock.ps1 -Exe "$PWD\publish\ZerkiWatch.exe"
       - name: iPhone remote seen from a real browser (Edge on an iPhone-sized screen; demo, so the Internet switch can be tried)
         if: ${{ !cancelled() }}
         continue-on-error: true
