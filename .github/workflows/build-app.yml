@@ -29,6 +29,7 @@ on:
       - 'tools/smoke-widget.ps1'
       - 'tools/smoke-toast.ps1'
       - 'tools/smoke-history.ps1'
+      - 'tools/smoke-hotkey.ps1'
       - 'tools/zw-input.ps1'
       - 'tools/smoke-remote.ps1'
       - 'tools/remote-browser-test.js'
@@ -65,7 +66,7 @@ jobs:
       - name: Start the application with the real data (screenshot + log)
         if: ${{ !cancelled() }}
         shell: powershell
-        run: powershell -ExecutionPolicy Bypass -File tools\smoke-app.ps1 -Exe "$PWD\publish\ZerkiWatch.exe" -ShotName real -AppArgs '--lang fr --no-bar --quit-on-close'
+        run: powershell -ExecutionPolicy Bypass -File tools\smoke-app.ps1 -Exe "$PWD\publish\ZerkiWatch.exe" -Wait 20 -ShotName real -AppArgs '--lang fr --no-bar --quit-on-close' -Config 'UpdCheck=1'
       - name: Performance tab with the real data (disks, graphics card if there is one)
         if: ${{ !cancelled() }}
         shell: powershell
@@ -115,6 +116,10 @@ jobs:
             @{ Name = 'demo-widget-big'; Args = '--demo --widget --tray --lang en'; Title = $widget; Zoom = 1; Margin = 8; Wait = 8; Config = 'WScale=1.5' },
             @{ Name = 'demo-settings-widget'; Args = '--demo --tab settings --scroll 400 --lang fr'; Wait = 10 },
             @{ Name = 'demo-settings-alerts'; Args = '--demo --tab settings --scroll 3000 --lang fr'; Wait = 10 },
+            @{ Name = 'demo-settings-about'; Args = '--demo --tab settings --scroll 3000 --update newer --lang fr'; Wait = 10 },
+            @{ Name = 'demo-settings-about-uptodate'; Args = '--demo --tab settings --scroll 3000 --update uptodate --lang en'; Wait = 10 },
+            @{ Name = 'demo-settings-about-offline'; Args = '--demo --tab settings --scroll 3000 --update offline --lang de'; Wait = 10 },
+            @{ Name = 'demo-settings-about-narrow'; Args = '--demo --tab settings --scroll 3000 --update newer --size 820x700 --lang it'; Wait = 10 },
             @{ Name = 'demo-toast'; Args = '--demo --toast --tray --lang fr'; Title = $toast; Zoom = 2; Margin = 8; Wait = 7 },
             @{ Name = 'demo-toast-en'; Args = '--demo --toast --tray --lang en'; Title = $toast; Zoom = 2; Margin = 8; Wait = 7 },
             @{ Name = 'demo-screen'; Args = '--demo --bar --widget --toast --tray --lang fr'; Title = '*'; Wait = 9 }
@@ -150,6 +155,11 @@ jobs:
         continue-on-error: true
         shell: powershell
         run: powershell -ExecutionPolicy Bypass -File tools\smoke-history.ps1 -Exe "$PWD\publish\ZerkiWatch.exe"
+      - name: Keyboard shortcut used like a person would (Ctrl+Alt+N cuts and restores, another combination, switched off, taken by another program)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File tools\smoke-hotkey.ps1 -Exe "$PWD\publish\ZerkiWatch.exe"
       - name: iPhone remote seen from a real browser (Edge on an iPhone-sized screen; demo, so the Internet switch can be tried)
         if: ${{ !cancelled() }}
         continue-on-error: true

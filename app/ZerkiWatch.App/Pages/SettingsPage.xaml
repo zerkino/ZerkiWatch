@@ -15,6 +15,7 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
             <!-- Floating bar: live preview, style, size and the indicators that are shown -->
@@ -151,6 +152,17 @@
                         <TextBlock x:Name="AutoLabel" Grid.Column="0" FontSize="13" Foreground="{StaticResource ZwText}" VerticalAlignment="Center" TextWrapping="Wrap" />
                         <ToggleSwitch x:Name="AutoSwitch" Grid.Column="1" OnContent="" OffContent="" MinWidth="0" Margin="0,0,-8,0" />
                     </Grid>
+                    <StackPanel Spacing="4">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="CumulLabel" Grid.Column="0" FontSize="13" Foreground="{StaticResource ZwText}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <ToggleSwitch x:Name="CumulSwitch" Grid.Column="1" OnContent="" OffContent="" MinWidth="0" Margin="0,0,-8,0" />
+                        </Grid>
+                        <TextBlock x:Name="CumulHint" FontSize="12" Foreground="{StaticResource ZwMuted}" TextWrapping="Wrap" />
+                    </StackPanel>
                 </StackPanel>
             </Border>
 
@@ -188,6 +200,55 @@
                     <TextBlock x:Name="DisksTitle" Style="{StaticResource ZwTitleStyle}" />
                     <StackPanel x:Name="DiskChecks" Spacing="2" />
                     <TextBlock x:Name="NoDisks" FontSize="12.5" Foreground="{StaticResource ZwMuted}" TextWrapping="Wrap" Visibility="Collapsed" />
+                </StackPanel>
+            </Border>
+
+            <!-- Keyboard shortcut that cuts or restores Internet from anywhere -->
+            <Border Grid.Row="4" Grid.Column="0" Style="{StaticResource ZwCardStyle}">
+                <StackPanel Spacing="16">
+                    <TextBlock x:Name="HotkeyTitle" Style="{StaticResource ZwTitleStyle}" />
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="HotkeyEnableLabel" Grid.Column="0" FontSize="13" Foreground="{StaticResource ZwText}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                        <ToggleSwitch x:Name="HotkeySwitch" Grid.Column="1" OnContent="" OffContent="" MinWidth="0" Margin="0,0,-8,0" />
+                    </Grid>
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="HotkeyComboLabel" Grid.Column="0" FontSize="13" Foreground="{StaticResource ZwText}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                        <ComboBox x:Name="HotkeyBox" Grid.Column="1" MinWidth="190" />
+                    </Grid>
+                    <TextBlock x:Name="HotkeyHint" FontSize="12" Foreground="{StaticResource ZwMuted}" TextWrapping="Wrap" />
+                    <TextBlock x:Name="HotkeyWarning" FontSize="12.5" Foreground="{StaticResource ZwAmber}" TextWrapping="Wrap" Visibility="Collapsed" />
+                </StackPanel>
+            </Border>
+
+            <!-- About: version, licence, GitHub, check for updates -->
+            <Border Grid.Row="4" Grid.Column="1" Style="{StaticResource ZwCardStyle}">
+                <StackPanel Spacing="12">
+                    <TextBlock x:Name="AboutTitle" Style="{StaticResource ZwTitleStyle}" />
+                    <TextBlock x:Name="AboutVersion" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource ZwText}" TextWrapping="Wrap" />
+                    <TextBlock x:Name="AboutFree" FontSize="12.5" Foreground="{StaticResource ZwMuted}" TextWrapping="Wrap" />
+                    <TextBlock x:Name="AboutPreview" FontSize="12.5" Foreground="{StaticResource ZwAmber}" TextWrapping="Wrap" Visibility="Collapsed" />
+                    <HyperlinkButton x:Name="AboutGitHub" Padding="0" HorizontalAlignment="Left" />
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <Button x:Name="UpdateCheckButton" Padding="14,7" />
+                        <Button x:Name="UpdateDownloadButton" Padding="14,7" Visibility="Collapsed" />
+                    </StackPanel>
+                    <TextBlock x:Name="UpdateStatusText" FontSize="12.5" Foreground="{StaticResource ZwMuted}" TextWrapping="Wrap" Visibility="Collapsed" />
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="UpdateStartLabel" Grid.Column="0" FontSize="13" Foreground="{StaticResource ZwText}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                        <ToggleSwitch x:Name="UpdateStartSwitch" Grid.Column="1" OnContent="" OffContent="" MinWidth="0" Margin="0,0,-8,0" />
+                    </Grid>
                 </StackPanel>
             </Border>
         </Grid>

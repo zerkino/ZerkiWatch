@@ -35,6 +35,9 @@ internal sealed class TrayIcon : IDisposable
     private const int TrayMessage = WmApp + 1;
     private const int WmLButtonDblClk = 0x0203;
     private const int WmRButtonUp = 0x0205;
+    private const int WmHotkey = 0x0312;
+    private const uint ModNoRepeat = 0x4000;   // a key held down presses the shortcut once, not twenty times
+    private const int HotkeyId = 1;
     private const int WmNull = 0;
     private const int NimAdd = 0, NimModify = 1, NimDelete = 2;
     private const int NifMessage = 0x1, NifIcon = 0x2, NifTip = 0x4, NifInfo = 0x10;
@@ -145,6 +148,12 @@ internal sealed class TrayIcon : IDisposable
     [DllImport("user32.dll")]
     private static extern int GetSystemMetrics(int index);
 
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool RegisterHotKey(IntPtr hwnd, int id, uint modifiers, uint vk);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool UnregisterHotKey(IntPtr hwnd, int id);
+
     [DllImport("uxtheme.dll", EntryPoint = "#135")]
     private static extern int SetPreferredAppMode(int mode);
 
@@ -158,6 +167,7 @@ internal sealed class TrayIcon : IDisposable
     private IntPtr _icon;
     private bool _added;
     private bool _local;
+    private bool _hotkeyOn;
     private string _tip = "ZerkiWatch";
 
     public TrayIcon()
@@ -203,7 +213,29 @@ internal sealed class TrayIcon : IDisposable
     /// <summary>A line of the menu was chosen (its Id).</summary>
     public event Action<int>? CommandChosen;
 
+    /// <summary>The keyboard shortcut was pressed (from any program).</summary>
+    public event Action? HotkeyPressed;
+
     public bool Visible => _added;
+
+    /// <summary>
+    /// Sets the keyboard shortcut that works from anywhere in Windows (the hidden window of the icon receives it). Replaces the previous one.
+    /// False when another program already uses this combination (or when there is no window).
+    /// </summary>
+    public bool SetHotkey(uint modifiers, uint vk)
+    {
+        ClearHotkey();
+        if (_hwnd == IntPtr.Zero) return false;
+        _hotkeyOn = RegisterHotKey(_hwnd, HotkeyId, modifiers | ModNoRepeat, vk);
+        if (!_hotkeyOn) AppLog.Info("tray: shortcut not registered (" + Marshal.GetLastWin32Error() + ")");
+        return _hotkeyOn;
+    }
+
+    public void ClearHotkey()
+    {
+        if (_hotkeyOn && _hwnd != IntPtr.Zero) UnregisterHotKey(_hwnd, HotkeyId);
+        _hotkeyOn = false;
+    }
 
     private NotifyIconData Data(int flags)
     {
@@ -274,6 +306,11 @@ internal sealed class TrayIcon : IDisposable
                 int mouse = (int)(lParam.ToInt64() & 0xFFFF);
                 if (mouse == WmLButtonDblClk) DoubleClicked?.Invoke();
                 else if (mouse == WmRButtonUp) ShowMenu();
+                return IntPtr.Zero;
+            }
+            if (msg == WmHotkey && wParam.ToInt64() == HotkeyId)
+            {
+                HotkeyPressed?.Invoke();
                 return IntPtr.Zero;
             }
             if (msg == _taskbarCreated && _taskbarCreated != 0)
@@ -377,6 +414,7 @@ internal sealed class TrayIcon : IDisposable
 
     public void Dispose()
     {
+        ClearHotkey();
         if (_added && _hwnd != IntPtr.Zero)
         {
             NotifyIconData d = Data(0);

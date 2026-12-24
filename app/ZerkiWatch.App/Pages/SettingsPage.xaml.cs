@@ -7,10 +7,24 @@ using ZerkiWatch.Bar;
 using ZerkiWatch.Core.Bar;
 using ZerkiWatch.Core.Localization;
 using ZerkiWatch.Core.Monitoring;
+using ZerkiWatch.Core.Platform;
 
 namespace ZerkiWatch;
 
-/// <summary>The Settings tab: floating bar, language, start with Windows, alerts and the disks that are shown. Every change is reported by an event and applied at once.</summary>
+/// <summary>Where the check for updates stands (shown in the About card).</summary>
+public enum UpdateStatus
+{
+    None,
+    Checking,
+    UpToDate,
+    Newer,
+    Offline,
+}
+
+/// <summary>
+/// The Settings tab: floating bar, desktop widget, language, start with Windows, totals per program, alerts, the disks that are shown, the keyboard shortcut and the About card
+/// (version, check for updates). Every change is reported by an event and applied at once.
+/// </summary>
 public sealed partial class SettingsPage : UserControl
 {
     private static readonly int[] SpeedPresets = { 10, 25, 50, 100, 250, 500, 1000 };
@@ -33,6 +47,11 @@ public sealed partial class SettingsPage : UserControl
     private bool _previewLocal;
     private bool _previewBusy;
     private double _pendingScroll;
+    private string _hotkeyTaken = "";   // the combination that another program already holds ("" = none is in the way)
+    private string _aboutVersion = "";
+    private bool _aboutPreview;
+    private UpdateStatus _updateStatus = UpdateStatus.None;
+    private string _updateTag = "";
 
     /// <summary>The chosen language code, "" for automatic.</summary>
     public event Action<string>? LanguageChosen;
@@ -73,6 +92,26 @@ public sealed partial class SettingsPage : UserControl
     public event Action<double>? WidgetScaleChosen;
 
     public event Action? WidgetResetRequested;
+
+    /// <summary>The totals per program, day after day (on or off).</summary>
+    public event Action<bool>? CumulChanged;
+
+    /// <summary>The keyboard shortcut was turned on or off.</summary>
+    public event Action<bool>? HotkeyEnabledChanged;
+
+    /// <summary>A combination was chosen (the name of a <see cref="HotkeyChoice"/>).</summary>
+    public event Action<string>? HotkeyChosen;
+
+    public event Action? UpdateCheckRequested;
+
+    /// <summary>The button that opens the page of the newer version.</summary>
+    public event Action? DownloadRequested;
+
+    /// <summary>The link to the page of the project.</summary>
+    public event Action? ProjectRequested;
+
+    /// <summary>The check for updates at the start was turned on or off.</summary>
+    public event Action<bool>? UpdateOnStartChanged;
 
     public SettingsPage()
     {
@@ -125,6 +164,32 @@ public sealed partial class SettingsPage : UserControl
         };
         WidgetResetButton.Click += (_, _) => WidgetResetRequested?.Invoke();
         AlertTestButton.Click += (_, _) => AlertTestRequested?.Invoke();
+        CumulSwitch.Toggled += (_, _) =>
+        {
+            if (!_loading) CumulChanged?.Invoke(CumulSwitch.IsOn);
+        };
+        foreach (HotkeyChoice choice in HotkeyChoice.All) HotkeyBox.Items.Add(choice.Text);
+        HotkeySwitch.Toggled += (_, _) =>
+        {
+            HotkeyBox.IsEnabled = HotkeySwitch.IsOn;
+            if (_loading) return;
+            ShowHotkeyWarning();
+            HotkeyEnabledChanged?.Invoke(HotkeySwitch.IsOn);
+        };
+        HotkeyBox.SelectionChanged += (_, _) =>
+        {
+            int at = HotkeyBox.SelectedIndex;
+            if (_loading || at < 0 || at >= HotkeyChoice.All.Count) return;
+            string id = HotkeyChoice.All[at].Id;
+            Later(() => HotkeyChosen?.Invoke(id));   // the answer fills this box again: after the click is over
+        };
+        AboutGitHub.Click += (_, _) => ProjectRequested?.Invoke();
+        UpdateCheckButton.Click += (_, _) => UpdateCheckRequested?.Invoke();
+        UpdateDownloadButton.Click += (_, _) => DownloadRequested?.Invoke();
+        UpdateStartSwitch.Toggled += (_, _) =>
+        {
+            if (!_loading) UpdateOnStartChanged?.Invoke(UpdateStartSwitch.IsOn);
+        };
         int column = 0;
         foreach (BarItem item in BarSettings.AllItems)
         {
@@ -217,6 +282,94 @@ public sealed partial class SettingsPage : UserControl
         Scroller.LayoutUpdated -= OnScrollLayout;
     }
 
+    /// <summary>The totals per program as they are now (without raising any event).</summary>
+    public void LoadCumul(bool on)
+    {
+        bool before = _loading;
+        _loading = true;
+        try { CumulSwitch.IsOn = on; }
+        finally { _loading = before; }
+    }
+
+    /// <summary>
+    /// The keyboard shortcut as it is now (without raising any event). <paramref name="takenName"/>: the combination that another program already holds,
+    /// "" when nothing is in the way.
+    /// </summary>
+    public void LoadHotkey(bool on, string id, string takenName)
+    {
+        _hotkeyTaken = takenName;
+        bool before = _loading;
+        _loading = true;
+        try
+        {
+            HotkeySwitch.IsOn = on;
+            HotkeyBox.IsEnabled = on;
+            int at = 0;
+            for (int i = 0; i < HotkeyChoice.All.Count; i++)
+            {
+                if (HotkeyChoice.All[i].Id == id) at = i;
+            }
+            if (HotkeyBox.SelectedIndex != at) HotkeyBox.SelectedIndex = at;
+            ShowHotkeyWarning();
+        }
+        finally { _loading = before; }
+    }
+
+    private void ShowHotkeyWarning()
+    {
+        bool taken = _hotkeyTaken.Length > 0 && HotkeySwitch.IsOn;
+        HotkeyWarning.Visibility = taken ? Visibility.Visible : Visibility.Collapsed;
+        HotkeyWarning.Text = taken ? Lang.Tf("set.hotkey_taken", _hotkeyTaken) : "";
+    }
+
+    /// <summary>The About card: the version of the program, whether it is a preview, and whether the check for updates runs at the start.</summary>
+    public void LoadAbout(string version, bool preview, bool checkAtStart)
+    {
+        _aboutVersion = version;
+        _aboutPreview = preview;
+        bool before = _loading;
+        _loading = true;
+        try
+        {
+            UpdateStartSwitch.IsOn = checkAtStart;
+            ShowAbout();
+        }
+        finally { _loading = before; }
+    }
+
+    private void ShowAbout()
+    {
+        AboutTitle.Text = Lang.T("about.title");
+        AboutVersion.Text = _aboutVersion.Length > 0 ? "ZerkiWatch   ·   " + Lang.Tf("about.version", _aboutVersion) : "ZerkiWatch";
+        AboutFree.Text = Lang.T("about.free");
+        AboutPreview.Text = Lang.T("about.preview");
+        AboutPreview.Visibility = _aboutPreview ? Visibility.Visible : Visibility.Collapsed;
+        AboutGitHub.Content = Lang.T("about.github");
+        UpdateDownloadButton.Content = Lang.T("about.download");
+        UpdateStartLabel.Text = Lang.T("about.startup");
+        ShowUpdate(_updateStatus, _updateTag);
+    }
+
+    /// <summary>The state of the check for updates: the button, the line under it (green = up to date, amber = a newer version) and the button of the download page.</summary>
+    public void ShowUpdate(UpdateStatus status, string tag)
+    {
+        _updateStatus = status;
+        _updateTag = tag;
+        UpdateCheckButton.IsEnabled = status != UpdateStatus.Checking;
+        UpdateCheckButton.Content = Lang.T(status == UpdateStatus.Checking ? "about.checking" : "about.check");
+        UpdateDownloadButton.Visibility = status == UpdateStatus.Newer ? Visibility.Visible : Visibility.Collapsed;
+        string text = status switch
+        {
+            UpdateStatus.UpToDate => Lang.T("about.uptodate"),
+            UpdateStatus.Newer => Lang.Tf("about.newer", tag),
+            UpdateStatus.Offline => Lang.T("about.offline"),
+            _ => "",
+        };
+        UpdateStatusText.Text = text;
+        UpdateStatusText.Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        UpdateStatusText.Foreground = Palette.Brush(status == UpdateStatus.Newer ? "ZwAmber" : status == UpdateStatus.UpToDate ? "ZwGreen" : "ZwMuted");
+    }
+
     /// <summary>Start with Windows as it really is now (a change made from the menu near the clock, or one that failed).</summary>
     public void ShowAutostart(bool on)
     {
@@ -235,6 +388,14 @@ public sealed partial class SettingsPage : UserControl
             DisksTitle.Text = Lang.T("menu.disks");
             LangLabel.Text = Lang.T("menu.language");
             AutoLabel.Text = Lang.T("menu.auto");
+            CumulLabel.Text = Lang.T("menu.cumul");
+            CumulHint.Text = Lang.T("set.cumul_hint");
+            HotkeyTitle.Text = Lang.T("menu.hotkey");
+            HotkeyEnableLabel.Text = Lang.T("menu.hotkey_enable");
+            HotkeyComboLabel.Text = Lang.T("set.hotkey_combo");
+            HotkeyHint.Text = Lang.T("set.hotkey_hint");
+            ShowHotkeyWarning();
+            ShowAbout();
             AlertSpeedLabel.Text = Lang.T("set.alert_speed");
             AlertCutLabel.Text = Lang.T("set.alert_cut");
             AlertTestButton.Content = Lang.T("set.alert_test");

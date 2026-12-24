@@ -90,6 +90,15 @@ public static class ZwInput {
         keybd_event(vk, 0, 0, UIntPtr.Zero); Thread.Sleep(60);
         keybd_event(vk, 0, 2, UIntPtr.Zero); Thread.Sleep(200);
     }
+
+    // A keyboard shortcut: the modifier keys go down, then the key, then everything goes up again, like fingers do (Ctrl = 0x11, Alt = 0x12, Shift = 0x10).
+    public static void Chord(byte[] modifiers, byte vk) {
+        foreach (byte m in modifiers) { keybd_event(m, 0, 0, UIntPtr.Zero); Thread.Sleep(60); }
+        keybd_event(vk, 0, 0, UIntPtr.Zero); Thread.Sleep(80);
+        keybd_event(vk, 0, 2, UIntPtr.Zero); Thread.Sleep(60);
+        for (int i = modifiers.Length - 1; i >= 0; i--) { keybd_event(modifiers[i], 0, 2, UIntPtr.Zero); Thread.Sleep(60); }
+        Thread.Sleep(200);
+    }
 }
 '@
 [void][ZwInput]::SetProcessDPIAware()

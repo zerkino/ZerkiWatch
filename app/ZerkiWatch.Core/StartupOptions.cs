@@ -12,6 +12,8 @@ namespace ZerkiWatch.Core;
 /// --toast shows an example of the alert notice two seconds after the start (to photograph it).
 /// --remote starts the iPhone remote in the demo too (with a code and a certificate authority of its own, in the temporary folder), --no-remote does not start it,
 /// --remote-port 8800 changes its port (8765 is the usual one); --tab iphone opens the iPhone tab.
+/// --update uptodate|newer|offline: in the demo, the check for updates gives this answer without any network (to photograph the About card).
+/// --welcome shows the welcome window of the first start, --no-welcome never does (without them it only comes when there is no config.txt yet).
 /// </summary>
 public sealed class StartupOptions
 {
@@ -36,6 +38,12 @@ public sealed class StartupOptions
 
     /// <summary>The port of the iPhone remote: 8765, like the PowerShell version.</summary>
     public int RemotePort { get; init; } = 8765;
+
+    /// <summary>The canned answer of the check for updates in the demo: "uptodate", "newer" or "offline" (null = no canned answer).</summary>
+    public string? Update { get; init; }
+
+    /// <summary>True = show the welcome window of the first start, false = never, null = only at a first start (no config.txt yet, not the demo).</summary>
+    public bool? Welcome { get; init; }
 
     public string Tab { get; init; } = "home";
 
@@ -63,6 +71,8 @@ public sealed class StartupOptions
         bool? bar = null;
         bool? widget = null;
         bool? remote = null;
+        bool? welcome = null;
+        string? update = null;
         int remotePort = 8765;
         string tab = "home";
         string? lang = null;
@@ -95,6 +105,12 @@ public sealed class StartupOptions
                 case "--no-widget": widget = false; break;
                 case "--remote": remote = true; break;
                 case "--no-remote": remote = false; break;
+                case "--welcome": welcome = true; break;
+                case "--no-welcome": welcome = false; break;
+                case "--update":
+                    value ??= i + 1 < a.Length ? a[++i] : null;
+                    if (!string.IsNullOrWhiteSpace(value)) update = value.Trim().ToLowerInvariant();
+                    break;
                 case "--remote-port":
                     value ??= i + 1 < a.Length ? a[++i] : null;
                     if (value != null && int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int port)) remotePort = Math.Max(1024, Math.Min(65535, port));
@@ -136,6 +152,6 @@ public sealed class StartupOptions
                     break;
             }
         }
-        return new StartupOptions { Demo = demo, DemoCut = demoCut, QuitOnClose = quitOnClose, Tray = tray, Toast = toast, Bar = bar, Widget = widget, Remote = remote, RemotePort = remotePort, Tab = tab, Lang = lang, Scroll = scroll, Range = range, Hover = hover, Width = width, Height = height };
+        return new StartupOptions { Demo = demo, DemoCut = demoCut, QuitOnClose = quitOnClose, Tray = tray, Toast = toast, Bar = bar, Widget = widget, Remote = remote, RemotePort = remotePort, Welcome = welcome, Update = update, Tab = tab, Lang = lang, Scroll = scroll, Range = range, Hover = hover, Width = width, Height = height };
     }
 }

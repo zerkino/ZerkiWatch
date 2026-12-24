@@ -133,6 +133,25 @@ public class StartupOptionsTests
     }
 
     [Fact]
+    public void TheCheckForUpdatesCanBeAnsweredByTheDemo()
+    {
+        Assert.Null(StartupOptions.Parse(Array.Empty<string>()).Update);
+        Assert.Equal("newer", StartupOptions.Parse(new[] { "--demo", "--update", "Newer" }).Update);
+        Assert.Equal("offline", StartupOptions.Parse(new[] { "--update=offline" }).Update);
+        Assert.Null(StartupOptions.Parse(new[] { "--update", " " }).Update);    // empty: ignored
+        Assert.Null(StartupOptions.Parse(new[] { "--update" }).Update);         // nothing after it: ignored
+    }
+
+    [Fact]
+    public void TheWelcomeWindowComesAtAFirstStartUnlessTheCommandLineSaysOtherwise()
+    {
+        Assert.Null(StartupOptions.Parse(Array.Empty<string>()).Welcome);
+        Assert.True(StartupOptions.Parse(new[] { "--welcome" }).Welcome);
+        Assert.False(StartupOptions.Parse(new[] { "--no-welcome" }).Welcome);
+        Assert.False(StartupOptions.Parse(new[] { "--Welcome", "--No-Welcome" }).Welcome);   // the last one wins
+    }
+
+    [Fact]
     public void TheRemotePortCanBeChangedForTests()
     {
         Assert.Equal(8800, StartupOptions.Parse(new[] { "--remote-port", "8800" }).RemotePort);

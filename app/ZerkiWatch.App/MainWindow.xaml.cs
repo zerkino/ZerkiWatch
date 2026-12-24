@@ -25,6 +25,7 @@ using ZerkiWatch.Core.Localization;
 using ZerkiWatch.Core.Modes;
 using ZerkiWatch.Core.Monitoring;
 using ZerkiWatch.Core.Platform;
+using ZerkiWatch.Core.Update;
 using ZerkiWatch.Tray;
 
 namespace ZerkiWatch;
@@ -128,7 +129,7 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         _queue = DispatcherQueue;
         Title = "ZerkiWatch";
-        TitleVersion.Text = AppInfo.Version + (options.Demo ? "   DEMO" : "");
+        TitleVersion.Text = AppInfo.FullVersion + (options.Demo ? "   DEMO" : "");
         TabHome.Content = Lang.T("ui.tab_home");
         TabPerf.Content = Lang.T("ui.tab_perf");
         TabHistory.Content = Lang.T("ui.tab_history");
@@ -162,6 +163,7 @@ public sealed partial class MainWindow : Window
             _alerts.SpeedLimitMbps = _config.GetInt("AlertSpeed", 0, 0, 10000);
             _alerts.CutMinutes = _config.GetInt("AlertCut", 0, 0, 1440);
         }
+        _appTotals.Recording = _config.Get("Cumul", "1") != "0";   // on unless config.txt says Cumul=0, like the PowerShell version
         _recorder = new HistoryRecorder(_history);
         HistoryView.Attach(_history, _appTotals);
         if (options.Tray) _monitor.Slow = true;   // started hidden near the clock
@@ -169,6 +171,7 @@ public sealed partial class MainWindow : Window
         _tray = new TrayIcon { MenuProvider = BuildTrayMenu };
         _tray.DoubleClicked += ShowMain;
         _tray.CommandChosen += OnTrayCommand;
+        _tray.HotkeyPressed += OnHotkey;
 
         _bar = new BarWindow(_barSettings);
         _bar.ToggleRequested += () => _ = _mode.ToggleAsync();
@@ -238,6 +241,13 @@ public sealed partial class MainWindow : Window
         SettingsView.WidgetScaleChosen += SetWidgetScale;
         SettingsView.WidgetResetRequested += ResetWidget;
         SettingsView.AlertTestRequested += ShowExampleAlert;
+        SettingsView.CumulChanged += SetCumul;
+        SettingsView.HotkeyEnabledChanged += SetHotkeyOn;
+        SettingsView.HotkeyChosen += SetHotkeyCombo;
+        SettingsView.UpdateCheckRequested += () => _ = CheckUpdateAsync(true);
+        SettingsView.DownloadRequested += OpenDownloadPage;
+        SettingsView.ProjectRequested += () => OpenWeb(UpdateCheck.ProjectPage);
+        SettingsView.UpdateOnStartChanged += SetUpdateOnStart;
         // only to photograph the History tab: which curves (--range) and the little window of the mouse (--hover)
         if (options.Range != null) HistoryView.SetRange(RangeOf(options.Range));
         if (options.Hover >= 0) HistoryView.PreviewHover(options.Hover);
@@ -249,6 +259,7 @@ public sealed partial class MainWindow : Window
             "settings" or "set" => Tab.Settings,
             _ => Tab.Home,
         };
+        ApplyHotkey(true);
         ShowTab(first);
         RefreshSettings();
         if (options.Scroll > 0)
@@ -326,6 +337,7 @@ public sealed partial class MainWindow : Window
         OnModeChanged();
         _monitor.Start();
         _clock.Start();
+        StartUpdateChecks();
         if (_remoteWanted) RemoteDo(() => _remote.StartAsync());
         _ = StartAsync();
     }
@@ -840,6 +852,9 @@ public sealed partial class MainWindow : Window
         SettingsView.Load(_config.Get("Lang"), AutostartOn(), _alerts.SpeedLimitMbps, _alerts.CutMinutes);
         SettingsView.LoadBar(_barSettings);
         SettingsView.LoadWidget(_barSettings);
+        SettingsView.LoadCumul(_appTotals.Recording);
+        ShowHotkeySettings();
+        SettingsView.LoadAbout(AppInfo.FullVersion, AppVersion.TryParse(AppInfo.FullVersion, out AppVersion? mine) && mine.IsPreRelease, _config.GetBool("UpdCheck", false));
     }
 
     /// <summary>Turns the start with Windows on or off (the demo only pretends).</summary>
