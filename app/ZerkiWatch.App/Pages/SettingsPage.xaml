@@ -236,9 +236,10 @@
                     <TextBlock x:Name="AboutFree" FontSize="12.5" Foreground="{StaticResource ZwMuted}" TextWrapping="Wrap" />
                     <TextBlock x:Name="AboutPreview" FontSize="12.5" Foreground="{StaticResource ZwAmber}" TextWrapping="Wrap" Visibility="Collapsed" />
                     <HyperlinkButton x:Name="AboutGitHub" Padding="0" HorizontalAlignment="Left" />
-                    <StackPanel Orientation="Horizontal" Spacing="12">
+                    <!-- One under the other: side by side they were cut off in a narrow window (long words in Italian, German) -->
+                    <StackPanel Spacing="8" HorizontalAlignment="Left">
                         <Button x:Name="UpdateCheckButton" Padding="14,7" />
-                        <Button x:Name="UpdateDownloadButton" Padding="14,7" Visibility="Collapsed" />
+                        <Button x:Name="UpdateDownloadButton" Padding="14,7" Visibility="Collapsed" Style="{StaticResource AccentButtonStyle}" />
                     </StackPanel>
                     <TextBlock x:Name="UpdateStatusText" FontSize="12.5" Foreground="{StaticResource ZwMuted}" TextWrapping="Wrap" Visibility="Collapsed" />
                     <Grid ColumnSpacing="12">

@@ -25,6 +25,8 @@ if ($Config -ne '') {
     Write-Host ('config.txt: ' + $Config)
 }
 $argList = @($AppArgs -split '\s+' | Where-Object { $_ -ne '' })
+# a first start (no config.txt) opens the welcome window: only when a test asks for it, otherwise it would stand in front of everything that is looked at
+if (($argList -notcontains '--welcome') -and ($argList -notcontains '--no-welcome')) { $argList += '--no-welcome' }
 Write-Host ('Starting ' + $Exe + ' ' + ($argList -join ' '))
 $wd = Split-Path -Parent $Exe
 if ($argList.Count -gt 0) { $p = Start-Process -FilePath $Exe -ArgumentList $argList -WorkingDirectory $wd -PassThru }

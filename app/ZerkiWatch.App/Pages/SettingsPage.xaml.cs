@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using ZerkiWatch.Bar;
 using ZerkiWatch.Core.Bar;
@@ -432,8 +433,34 @@ public sealed partial class SettingsPage : UserControl
             FillPresets(AlertSpeedBox, SpeedPresets, "Mbps", _speed > 0 ? _speed : 50);
             FillPresets(AlertCutBox, CutPresets, Lang.T("set.min"), _cut > 0 ? _cut : 30);
             _driveSig = "";   // the disk names are written again with the new language
+            NameControls();
         }
         finally { _loading = false; }
+    }
+
+    /// <summary>
+    /// What a screen reader says for each switch and box: the text next to it. (The label is a TextBlock beside the control, which Windows does not link to it by itself;
+    /// the automatic tests also find the controls by this name.)
+    /// </summary>
+    private void NameControls()
+    {
+        AutomationProperties.SetName(LangBox, LangLabel.Text);
+        AutomationProperties.SetName(AutoSwitch, AutoLabel.Text);
+        AutomationProperties.SetName(CumulSwitch, CumulLabel.Text);
+        AutomationProperties.SetName(HotkeySwitch, HotkeyEnableLabel.Text);
+        AutomationProperties.SetName(HotkeyBox, HotkeyComboLabel.Text);
+        AutomationProperties.SetName(BarShowSwitch, BarShowLabel.Text);
+        AutomationProperties.SetName(BarCompactSwitch, BarCompactLabel.Text);
+        AutomationProperties.SetName(BarTopSwitch, BarTopLabel.Text);
+        AutomationProperties.SetName(BarSizeBox, BarSizeLabel.Text);
+        AutomationProperties.SetName(WidgetShowSwitch, WidgetShowLabel.Text);
+        AutomationProperties.SetName(WidgetTopSwitch, WidgetTopLabel.Text);
+        AutomationProperties.SetName(WidgetSizeBox, WidgetSizeLabel.Text);
+        AutomationProperties.SetName(AlertSpeedSwitch, AlertSpeedLabel.Text);
+        AutomationProperties.SetName(AlertSpeedBox, AlertSpeedLabel.Text);
+        AutomationProperties.SetName(AlertCutSwitch, AlertCutLabel.Text);
+        AutomationProperties.SetName(AlertCutBox, AlertCutLabel.Text);
+        AutomationProperties.SetName(UpdateStartSwitch, UpdateStartLabel.Text);
     }
 
     /// <summary>Puts the current choices of the floating bar into the controls (without raising any event).</summary>

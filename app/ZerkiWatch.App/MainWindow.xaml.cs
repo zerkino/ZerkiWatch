@@ -70,6 +70,7 @@ public sealed partial class MainWindow : Window
         WidgetReset,
         History,
         Remote,
+        Wizard,
         LangBase = 100,
         BarItemBase = 200,
     }
@@ -338,6 +339,7 @@ public sealed partial class MainWindow : Window
         _monitor.Start();
         _clock.Start();
         StartUpdateChecks();
+        StartWelcome();
         if (_remoteWanted) RemoteDo(() => _remote.StartAsync());
         _ = StartAsync();
     }
@@ -572,6 +574,7 @@ public sealed partial class MainWindow : Window
             new() { Id = (int)Cmd.History, Text = Lang.T("menu.history") },
             new() { Id = (int)Cmd.Remote, Text = Lang.T("menu.iphone") },
             new() { Id = (int)Cmd.Settings, Text = Lang.T("menu.settings") },
+            new() { Id = (int)Cmd.Wizard, Text = Lang.T("menu.wizard") },
             new() { Id = (int)Cmd.Autostart, Text = Lang.T("menu.auto"), Checked = AutostartOn() },
             new() { Id = (int)Cmd.OpenLog, Text = Lang.T("menu.log") },
             TrayMenuItem.Line(),
@@ -703,6 +706,7 @@ public sealed partial class MainWindow : Window
                 ShowMain();
                 ShowTab(Tab.Settings);
                 break;
+            case Cmd.Wizard: _ = ShowWelcomeAsync(); break;
             case Cmd.Autostart: _ = SetAutostartAsync(!AutostartOn()); break;
             case Cmd.OpenLog: OpenLog(); break;
             case Cmd.Quit: Quit(); break;

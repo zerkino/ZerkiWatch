@@ -32,7 +32,7 @@ function Test-Port([int]$Number) {
 if (Test-Port $Port) { Write-Host ('FAIL  something already answers on port ' + $Port); exit 1 }
 
 if ($Mode -eq 'demo') { $argList = @('--demo', '--remote', '--remote-port', "$Port", '--lang', 'fr', '--tab', 'iphone', '--no-bar', '--quit-on-close') }
-else { $argList = @('--remote-port', "$Port", '--lang', 'fr', '--tab', 'iphone', '--no-bar', '--quit-on-close') }
+else { $argList = @('--remote-port', "$Port", '--lang', 'fr', '--tab', 'iphone', '--no-bar', '--no-welcome', '--quit-on-close') }
 Write-Host ('Starting ' + $Exe + ' ' + ($argList -join ' '))
 $p = Start-Process -FilePath $Exe -ArgumentList $argList -WorkingDirectory (Split-Path -Parent $Exe) -PassThru
 $fail = 0
