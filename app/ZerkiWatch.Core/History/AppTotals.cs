@@ -80,10 +80,22 @@ public sealed class AppTotals
         }
     }
 
+    private volatile bool _recording = true;
+
+    /// <summary>
+    /// False = nothing new is added (the "continuous totals" switch of the settings is off): what was recorded stays, the ranking just stops growing.
+    /// The measures run on another thread than the screens, hence volatile.
+    /// </summary>
+    public bool Recording
+    {
+        get => _recording;
+        set => _recording = value;
+    }
+
     /// <summary>Adds what a program moved (any thread).</summary>
     public void Add(DateTime dayLocal, bool service, string name, double rx, double tx)
     {
-        if (rx + tx <= 0) return;
+        if (!_recording || rx + tx <= 0) return;
         string key = HistoryStore.DayKey(dayLocal) + "|" + (service ? "S" : "A") + "|" + CleanName(name);
         lock (_lock)
         {
