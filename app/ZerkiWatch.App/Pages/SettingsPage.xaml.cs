@@ -82,7 +82,7 @@ public sealed partial class SettingsPage : UserControl
             if (_loading || LangBox.SelectedIndex < 0) return;
             string code = LangBox.SelectedIndex == 0 ? "" : Lang.Db.Codes.ElementAt(LangBox.SelectedIndex - 1);
             // the language change rebuilds this very list: do it after the click is over
-            DispatcherQueue.TryEnqueue(() => LanguageChosen?.Invoke(code));
+            Later(() => LanguageChosen?.Invoke(code));
         };
         AutoSwitch.Toggled += (_, _) =>
         {
@@ -105,7 +105,7 @@ public sealed partial class SettingsPage : UserControl
             int at = BarSizeBox.SelectedIndex;
             if (_loading || at < 0 || at >= SizePresets.Length) return;
             double scale = SizePresets[at];
-            DispatcherQueue.TryEnqueue(() => BarScaleChosen?.Invoke(scale));   // the box is rebuilt by the answer: after the click is over
+            Later(() => BarScaleChosen?.Invoke(scale));   // the box is rebuilt by the answer: after the click is over
         };
         BarResetButton.Click += (_, _) => BarResetRequested?.Invoke();
         WidgetShowSwitch.Toggled += (_, _) =>
@@ -121,7 +121,7 @@ public sealed partial class SettingsPage : UserControl
             int at = WidgetSizeBox.SelectedIndex;
             if (_loading || at < 0 || at >= SizePresets.Length) return;
             double scale = SizePresets[at];
-            DispatcherQueue.TryEnqueue(() => WidgetScaleChosen?.Invoke(scale));   // the box is rebuilt by the answer: after the click is over
+            Later(() => WidgetScaleChosen?.Invoke(scale));   // the box is rebuilt by the answer: after the click is over
         };
         WidgetResetButton.Click += (_, _) => WidgetResetRequested?.Invoke();
         AlertTestButton.Click += (_, _) => AlertTestRequested?.Invoke();
@@ -156,6 +156,16 @@ public sealed partial class SettingsPage : UserControl
             if (!_loading && AlertCutSwitch.IsOn) RaiseCut();
         };
         ApplyTexts();
+    }
+
+    /// <summary>Done once the click is over. An error is written in the log: one thrown from a queued call would end the program.</summary>
+    private void Later(Action action)
+    {
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            try { action(); }
+            catch (Exception ex) { ZerkiWatch.Core.Diagnostics.AppLog.Error("settings", ex); }
+        });
     }
 
     private void RaiseSpeed()

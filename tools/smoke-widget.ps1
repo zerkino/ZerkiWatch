@@ -157,6 +157,7 @@ if (-not $p.HasExited) {
     $until = (Get-Date).AddSeconds(6)
     while (((Get-Date) -lt $until) -and (-not $p.HasExited)) { Start-Sleep -Milliseconds 250 }
     Check $p.HasExited 'the application ends when its main window is closed (--quit-on-close), widget included'
+    if ($p.HasExited) { Check ($p.ExitCode -eq 0) 'and it ends cleanly (exit code 0)' }
     if (-not $p.HasExited) { $p.Kill() }
 }
 if (Test-Path $cfgFile) { Remove-Item $cfgFile -Force }

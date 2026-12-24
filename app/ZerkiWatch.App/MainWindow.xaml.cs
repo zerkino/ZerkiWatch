@@ -99,6 +99,8 @@ public sealed partial class MainWindow : Window
     private int _seconds;
     private bool _quitting;
     private bool _hintShown;
+    private bool _closed;   // set at the very start of the close: whatever was queued for the screens before is not drawn afterwards
+    private int _postErrors;
 
     private enum Tab
     {
@@ -171,7 +173,7 @@ public sealed partial class MainWindow : Window
         _bar = new BarWindow(_barSettings);
         _bar.ToggleRequested += () => _ = _mode.ToggleAsync();
         _bar.OpenRequested += ShowMain;
-        _bar.MenuRequested += (x, y) => _queue.TryEnqueue(() => OnBarMenu(x, y));   // the menu waits for its own click: after this event is over
+        _bar.MenuRequested += (x, y) => Post(() => OnBarMenu(x, y));   // the menu waits for its own click: after this event is over
         _bar.Moved += OnBarMoved;
         _bar.ScaleChanged += OnBarScaleChanged;
         _bar.ShownChanged += UpdateSlow;
@@ -181,17 +183,17 @@ public sealed partial class MainWindow : Window
         _remoteWanted = options.Remote ?? (!options.Demo && _config.GetBool("Remote", true));
         RemoteView.Attach(_remote);
         RemoteView.EnabledChanged += SetRemoteWanted;
-        _remote.Changed += (_, _) => _queue.TryEnqueue(RefreshRemote);
+        _remote.Changed += (_, _) => Post(RefreshRemote);
 
-        _mode.Changed += (_, _) => _queue.TryEnqueue(OnModeChanged);
-        _mode.TimedCutStarted += (_, until) => _queue.TryEnqueue(() =>
+        _mode.Changed += (_, _) => Post(OnModeChanged);
+        _mode.TimedCutStarted += (_, until) => Post(() =>
             _tray.Balloon("ZerkiWatch", Lang.Tf("bal.cut_timed", until.ToLocalTime().ToString("t", Lang.Culture)), false));
-        _mode.TimedCutEnded += (_, _) => _queue.TryEnqueue(() =>
+        _mode.TimedCutEnded += (_, _) => Post(() =>
             _tray.Balloon("ZerkiWatch", Lang.T("bal.cut_end"), false));
         _monitor.Updated += snapshot =>
         {
             RecordHistory(snapshot);   // here, on the thread of the measures: it goes on while every window is hidden
-            _queue.TryEnqueue(() =>
+            Post(() =>
             {
                 CheckAlerts(snapshot);
                 UpdateBar(snapshot);
@@ -260,6 +262,7 @@ public sealed partial class MainWindow : Window
         _clock.IsRepeating = true;
         _clock.Tick += async (_, _) =>
         {
+            if (_closed) return;
             _seconds++;
             KeepBar();
             try
@@ -285,10 +288,13 @@ public sealed partial class MainWindow : Window
         // hidden near the clock: nothing to draw, and the slow measures (graphics card, disks) can wait
         AppWindow.Changed += (sender, args) =>
         {
-            if (args.DidVisibilityChange) UpdateSlow();
+            if (_closed || !args.DidVisibilityChange) return;
+            try { UpdateSlow(); }
+            catch (Exception ex) { AppLog.Error("window visibility", ex); }
         };
         Closed += (_, _) =>
         {
+            _closed = true;   // first of all: a measure that is still on its way must not draw on windows that are going away (it ended the program with a crash from time to time)
             _clock.Stop();
             _bar.Shutdown();
             _widget.Shutdown();
@@ -309,7 +315,7 @@ public sealed partial class MainWindow : Window
         };
 
         // a second start of the program asks this one to show its window
-        _single?.ListenForShow(() => _queue.TryEnqueue(ShowMain));
+        _single?.ListenForShow(() => Post(ShowMain));
 
         _bar.PlaceAt(_barSettings.X, _barSettings.Y);
         _bar.SetWanted(_barSettings.BarVisible);
@@ -322,6 +328,23 @@ public sealed partial class MainWindow : Window
         _clock.Start();
         if (_remoteWanted) RemoteDo(() => _remote.StartAsync());
         _ = StartAsync();
+    }
+
+    /// <summary>
+    /// Runs something on the thread of the screens, unless the window is already closed: a measure, an answer of the firewall or a call of the iPhone that arrives while the program
+    /// closes must not touch windows that are going away. A failure is written in the log (the first few times) and never ends the program.
+    /// </summary>
+    private void Post(Action action)
+    {
+        _queue.TryEnqueue(() =>
+        {
+            if (_closed) return;
+            try { action(); }
+            catch (Exception ex)
+            {
+                if (_postErrors++ < 5) AppLog.Error("screen update", ex);
+            }
+        });
     }
 
     private async Task StartAsync()
@@ -465,6 +488,7 @@ public sealed partial class MainWindow : Window
     /// <summary>Brings the window back (from the icon near the clock).</summary>
     private void ShowMain()
     {
+        if (_closed) return;
         try
         {
             AppWindow.Show();

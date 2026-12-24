@@ -93,8 +93,12 @@ if (-not $p.HasExited) {
     if ($main -ne $null) { Close-ZwWindow $main } else { [void]$p.CloseMainWindow() }
     $until = (Get-Date).AddSeconds(8)
     while (((Get-Date) -lt $until) -and (-not $p.HasExited)) { Start-Sleep -Milliseconds 250 }
-    if ($p.HasExited) { Write-Host ('ok    the application ended by itself after the close request (exit code ' + $p.ExitCode + ')') }
+    if ($p.HasExited) {
+        if ($p.ExitCode -eq 0) { Write-Host 'ok    the application ended by itself after the close request (exit code 0)' }
+        else { Write-Host ('FAIL  the application did not end cleanly after the close request (exit code ' + $p.ExitCode + ')'); $fail++ }
+    }
     else { Write-Host 'FAIL  the application is still running after the close request'; $fail++; $p.Kill() }
+    if (Test-Path $log) { Write-Host '--- app.log (after the close request, last lines) ---'; Get-Content $log -Tail 12 -Encoding UTF8 | ForEach-Object { Write-Host $_ } }
 }
 if ($up) {
     Start-Sleep -Seconds 1

@@ -64,9 +64,14 @@ if (-not $p.HasExited) {
     if ($main -ne $null) { Close-ZwWindow $main } else { [void]$p.CloseMainWindow() }
     $until = (Get-Date).AddSeconds(5)
     while (((Get-Date) -lt $until) -and (-not $p.HasExited)) { Start-Sleep -Milliseconds 250 }
-    if ($p.HasExited) { Write-Host ('ok    the application ended by itself after the close request (exit code ' + $p.ExitCode + ')') }
+    $crashed = $false
+    if ($p.HasExited) {
+        # the exit code counts: a crash while closing (0xC000027B = -1073741189) used to pass unseen
+        if ($p.ExitCode -eq 0) { Write-Host 'ok    the application ended by itself after the close request (exit code 0)' }
+        else { Write-Host ('FAIL  the application did not end cleanly after the close request (exit code ' + $p.ExitCode + ')'); $fail++; $crashed = $true }
+    }
     else { Write-Host 'note  the application is still running after the close request (normal: it stays near the clock); ending it'; $p.Kill() }
-    if (Test-Path $log) { Write-Host '--- app.log (last lines) ---'; Get-Content $log -Tail 5 -Encoding UTF8 | ForEach-Object { Write-Host $_ } }
+    if (Test-Path $log) { Write-Host '--- app.log (last lines) ---'; Get-Content $log -Tail $(if ($crashed) { 25 } else { 5 }) -Encoding UTF8 | ForEach-Object { Write-Host $_ } }
 }
 if (Test-Path $cfgFile) { Remove-Item $cfgFile -Force }   # the next step starts from a clean state
 if ($fail -gt 0) { Write-Host ('SMOKE TEST FAILED: ' + $fail); exit 1 }

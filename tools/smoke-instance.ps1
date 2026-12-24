@@ -59,6 +59,9 @@ if (-not $p1.HasExited) {
     $until = (Get-Date).AddSeconds(5)
     while (((Get-Date) -lt $until) -and (-not $p1.HasExited)) { Start-Sleep -Milliseconds 250 }
     if (-not $p1.HasExited) { Write-Host 'note  still running after the close request; ending it'; $p1.Kill() }
+    elseif ($p1.ExitCode -ne 0) { Write-Host ('FAIL  the first start did not end cleanly after the close request (exit code ' + $p1.ExitCode + ')'); $fail++ }
+    else { Write-Host 'ok    the first start ended by itself after the close request (exit code 0)' }
+    if (Test-Path $log) { Write-Host '--- app.log (after the close request, last lines) ---'; Get-Content $log -Tail 8 -Encoding UTF8 | ForEach-Object { Write-Host $_ } }
 }
 if ($fail -gt 0) { Write-Host ('INSTANCE TEST FAILED: ' + $fail); exit 1 }
 Write-Host 'INSTANCE TEST OK'

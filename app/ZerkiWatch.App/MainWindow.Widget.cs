@@ -18,7 +18,7 @@ public sealed partial class MainWindow
         var widget = new WidgetWindow(_barSettings);
         widget.ToggleRequested += () => _ = _mode.ToggleAsync();
         widget.OpenRequested += ShowMain;
-        widget.MenuRequested += (x, y) => _queue.TryEnqueue(() => ShowFloatingMenu(BuildWidgetMenu, x, y, "widget menu"));   // the menu waits for its own click: after this event is over
+        widget.MenuRequested += (x, y) => Post(() => ShowFloatingMenu(BuildWidgetMenu, x, y, "widget menu"));   // the menu waits for its own click: after this event is over
         widget.Moved += OnWidgetMoved;
         widget.ScaleChanged += OnWidgetScaleChanged;
         widget.ShownChanged += UpdateSlow;

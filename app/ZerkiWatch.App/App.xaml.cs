@@ -18,11 +18,18 @@ public partial class App : Application
     private static extern int MessageBoxW(IntPtr hWnd, string text, string caption, uint type);
 
     private Window? _window;
+    private int _unhandled;
 
     public App()
     {
         AppLog.Info("ZerkiWatch " + AppInfo.Version + " starts");
-        UnhandledException += (sender, e) => AppLog.Error("UnhandledException", e.Exception);
+        UnhandledException += (sender, e) =>
+        {
+            // written in the log (the first ones: an error that comes back every second must not fill the disk) and survived: a small failure of a screen is no reason to close a program
+            // that watches the network. Not in the log of the next start only: the crash of a late measure used to end the program with an error message from Windows.
+            if (_unhandled++ < 20) AppLog.Error("UnhandledException", e.Exception);
+            e.Handled = true;
+        };
         AppDomain.CurrentDomain.UnhandledException += (sender, e) => AppLog.Error("AppDomain.UnhandledException", e.ExceptionObject as Exception);
         TaskScheduler.UnobservedTaskException += (sender, e) => AppLog.Error("UnobservedTaskException", e.Exception);
         InitializeComponent();
