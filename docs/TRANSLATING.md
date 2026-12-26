@@ -41,5 +41,8 @@ Copy your `xx.txt` into a folder named `lang` next to `ZerkiWatch.bat`, or into 
 ## Improving an existing translation
 Edit the value in `lang/<code>.txt` and open a pull request. Native-speaker corrections are the most valuable contribution there is.
 
+## ZerkiWatch 8 (the C# version)
+It reads the same `lang/<code>.txt` files, and also has texts of its own in `app/ZerkiWatch.Core/Strings/<code>.txt` (plain UTF-8, `key=value`, same `{0}` values). A test checks that every text exists in the six languages. Corrections of either file are welcome.
+
 ---
 *FR — Copiez `lang/en.txt` en `lang/xx.txt`, remplacez `[en]` par `[xx]`, traduisez les valeurs (jamais les clés), gardez les `{0}`, `{1}` et les `\n`, renseignez `lang.name`, `p.days` (7 jours, commençant par le dimanche), `p.dec` et les unités, puis lancez `tools\embed-lang.ps1` et `tools\check-lang.ps1` — ou ouvrez simplement une pull request avec votre fichier.*

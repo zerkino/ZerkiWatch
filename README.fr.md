@@ -16,6 +16,14 @@ Gratuit et open source · Windows 10 / 11 · un seul fichier `.bat` · 6 langues
 > ZerkiWatch est un projet jeune et ouvert : **toute contribution est la bienvenue**, même petite — corriger une faute, traduire l'application dans votre langue, la tester sur votre PC, signaler un bug, proposer une idée ou envoyer du code.
 > Commencez par [CONTRIBUTING.md](CONTRIBUTING.md) — et si votre langue n'existe pas encore, [l'ajouter = un seul petit fichier texte](docs/TRANSLATING.md).
 
+> ### 🆕 ZerkiWatch 8 — le même programme en vraie appli Windows (version d'essai)
+> Une nouvelle version écrite en **C# avec WinUI 3** est à l'essai à côté du `.bat` décrit plus bas, qui ne disparaît pas. Elle a les fonctions du `.bat` (interrupteur Internet qui garde le réseau local, débit / CPU / RAM / GPU / disques en direct, consommation par programme, barre flottante, widget bureau, historique, alertes, raccourci clavier, télécommande iPhone, 6 langues, thèmes de couleur) avec un vrai installateur.
+> - **Télécharger :** `ZerkiWatch-8-Setup.exe` est construit par GitHub Actions à chaque modification (*Actions → build-app → dernière exécution → Artifacts* ; GitHub demande de se connecter pour télécharger un artefact). Windows 10 (1809) ou 11, 64 bits.
+> - **Plus lourd :** environ 64 Mo pour l'installateur (le runtime .NET est inclus, rien d'autre à installer), contre 500 Ko pour le script.
+> - **Pas encore signé :** Windows SmartScreen affiche « éditeur inconnu » : *Informations complémentaires → Exécuter quand même*. Chaque build a un fichier SHA-256 et une attestation d'origine de build de GitHub.
+> - **Un à la fois :** les deux versions utilisent les mêmes règles du pare-feu, le même port pour l'iPhone et le même dossier de réglages (`%APPDATA%\ZerkiWatch`, donc réglages et historique sont partagés). Quittez l'une avant de lancer l'autre.
+> - Code source dans [`app/`](app/), organisation dans [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 ![Fenêtre principale](docs/images/window-fr.png)
 
 
