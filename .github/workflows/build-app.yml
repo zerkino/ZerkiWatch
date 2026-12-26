@@ -268,4 +268,4 @@ jobs:
             ZerkiWatch-8-win-x64.zip
             SHA256-app.txt
           name: ZerkiWatch ${{ inputs.tag }} (C# preview)
-          body: 'Preview of the C# / WinUI 3 version of ZerkiWatch. The PowerShell version stays the stable one.'
+          body_path: docs/release-preview.md
