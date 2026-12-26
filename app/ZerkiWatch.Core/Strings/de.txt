@@ -81,3 +81,4 @@ set.hotkey_hint=Drücken Sie diese Kombination an beliebiger Stelle in Windows, 
 set.hotkey_taken=Die Tastenkombination {0} wird bereits von einem anderen Programm verwendet. Wählen Sie eine andere Kombination.
 set.cumul_hint=Addiert Tag für Tag, was jedes Programm verbraucht, für die Rangliste im Tab Verlauf. Schalten Sie es aus, um die Aufzeichnung zu beenden.
 set.dock_hint=In die Taskleiste integriert, übernimmt die Leiste deren Höhe und sitzt links neben der Uhr: Größe und Position sind automatisch. Schalten Sie die Option aus, um sie wieder frei zu bewegen.
+set.theme_hint=Das Programm startet von selbst neu, um das Design anzuwenden.

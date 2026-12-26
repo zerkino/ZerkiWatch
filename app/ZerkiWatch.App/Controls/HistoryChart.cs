@@ -72,8 +72,9 @@ public sealed class HistoryChart : Grid
     private const double TopPad = 10;
     private const double BottomPad = 26;
 
-    private static readonly Color GridColor = Color.FromArgb(0x1F, 0xFF, 0xFF, 0xFF);
-    private static readonly Color AxisColor = Color.FromArgb(0x47, 0xFF, 0xFF, 0xFF);
+    // fine lines laid over the card: white on a dark theme, black on the light one
+    private static Color GridColor => Palette.Overlay(0x1F);
+    private static Color AxisColor => Palette.Overlay(0x47);
 
     private readonly Canvas _canvas = new();
     private readonly Canvas _overlay = new();
@@ -98,12 +99,12 @@ public sealed class HistoryChart : Grid
         Children.Add(_canvas);
         Children.Add(_overlay);
 
-        _cursor.Stroke = new SolidColorBrush(Color.FromArgb(0x66, 0xFF, 0xFF, 0xFF));
+        _cursor.Stroke = new SolidColorBrush(Palette.Overlay(0x66));
         _cursor.StrokeThickness = 1;
         _cursor.Visibility = Visibility.Collapsed;
         _overlay.Children.Add(_cursor);
 
-        _tip.Background = new SolidColorBrush(Color.FromArgb(0xF4, 0x1E, 0x20, 0x27));
+        _tip.Background = new SolidColorBrush(Palette.Alpha(Palette.Col("ZwBarTop"), 0xF4));
         _tip.BorderBrush = Palette.Brush("ZwBarBorder");
         _tip.BorderThickness = new Thickness(1);
         _tip.CornerRadius = new CornerRadius(9);

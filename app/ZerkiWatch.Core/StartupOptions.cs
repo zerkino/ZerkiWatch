@@ -14,6 +14,8 @@ namespace ZerkiWatch.Core;
 /// --remote-port 8800 changes its port (8765 is the usual one); --tab iphone opens the iPhone tab.
 /// --update uptodate|newer|offline: in the demo, the check for updates gives this answer without any network (to photograph the About card).
 /// --welcome shows the welcome window of the first start, --no-welcome never does (without them it only comes when there is no config.txt yet).
+/// --theme light|dark|blue|violet|green|gray|auto chooses the colors for this start only (without it: the choice saved in config.txt).
+/// --after 1234 waits for the process 1234 to end before anything else (the program starts itself again like this when the theme is changed).
 /// </summary>
 public sealed class StartupOptions
 {
@@ -45,6 +47,12 @@ public sealed class StartupOptions
     /// <summary>True = show the welcome window of the first start, false = never, null = only at a first start (no config.txt yet, not the demo).</summary>
     public bool? Welcome { get; init; }
 
+    /// <summary>The colors of this start ("light", "blue"...), null = the saved choice.</summary>
+    public string? Theme { get; init; }
+
+    /// <summary>The number of a process to wait for before starting (the one that restarts the program), 0 = none.</summary>
+    public int After { get; init; }
+
     public string Tab { get; init; } = "home";
 
     public string? Lang { get; init; }
@@ -73,6 +81,8 @@ public sealed class StartupOptions
         bool? remote = null;
         bool? welcome = null;
         string? update = null;
+        string? theme = null;
+        int after = 0;
         int remotePort = 8765;
         string tab = "home";
         string? lang = null;
@@ -110,6 +120,14 @@ public sealed class StartupOptions
                 case "--update":
                     value ??= i + 1 < a.Length ? a[++i] : null;
                     if (!string.IsNullOrWhiteSpace(value)) update = value.Trim().ToLowerInvariant();
+                    break;
+                case "--theme":
+                    value ??= i + 1 < a.Length ? a[++i] : null;
+                    if (!string.IsNullOrWhiteSpace(value)) theme = value.Trim().ToLowerInvariant();
+                    break;
+                case "--after":
+                    value ??= i + 1 < a.Length ? a[++i] : null;
+                    if (value != null && int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int pid) && pid > 0) after = pid;
                     break;
                 case "--remote-port":
                     value ??= i + 1 < a.Length ? a[++i] : null;
@@ -152,6 +170,6 @@ public sealed class StartupOptions
                     break;
             }
         }
-        return new StartupOptions { Demo = demo, DemoCut = demoCut, QuitOnClose = quitOnClose, Tray = tray, Toast = toast, Bar = bar, Widget = widget, Remote = remote, RemotePort = remotePort, Welcome = welcome, Update = update, Tab = tab, Lang = lang, Scroll = scroll, Range = range, Hover = hover, Width = width, Height = height };
+        return new StartupOptions { Demo = demo, DemoCut = demoCut, QuitOnClose = quitOnClose, Tray = tray, Toast = toast, Bar = bar, Widget = widget, Remote = remote, RemotePort = remotePort, Welcome = welcome, Update = update, Theme = theme, After = after, Tab = tab, Lang = lang, Scroll = scroll, Range = range, Hover = hover, Width = width, Height = height };
     }
 }

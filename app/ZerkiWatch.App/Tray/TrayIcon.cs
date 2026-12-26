@@ -170,14 +170,15 @@ internal sealed class TrayIcon : IDisposable
     private bool _hotkeyOn;
     private string _tip = "ZerkiWatch";
 
-    public TrayIcon()
+    /// <param name="lightMenus">The menu is drawn in the light style of Windows (light theme of the program); otherwise in the dark one.</param>
+    public TrayIcon(bool lightMenus = false)
     {
         _wndProc = WndProc;
         _taskbarCreated = RegisterWindowMessage("TaskbarCreated");
         try
         {
-            // dark menu like the rest of the application (Windows 10 1903 and later, ignored before)
-            SetPreferredAppMode(2);
+            // menu in the style of the rest of the application: 2 = always dark, 3 = always light (Windows 10 1903 and later, ignored before)
+            SetPreferredAppMode(lightMenus ? 3 : 2);
             FlushMenuThemes();
         }
         catch { }

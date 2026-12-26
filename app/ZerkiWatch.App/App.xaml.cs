@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -9,6 +10,7 @@ using ZerkiWatch.Core.Config;
 using ZerkiWatch.Core.Diagnostics;
 using ZerkiWatch.Core.Localization;
 using ZerkiWatch.Core.Platform;
+using ZerkiWatch.Core.Theme;
 
 namespace ZerkiWatch;
 
@@ -33,6 +35,51 @@ public partial class App : Application
         AppDomain.CurrentDomain.UnhandledException += (sender, e) => AppLog.Error("AppDomain.UnhandledException", e.ExceptionObject as Exception);
         TaskScheduler.UnobservedTaskException += (sender, e) => AppLog.Error("UnobservedTaskException", e.Exception);
         InitializeComponent();
+        ApplyTheme();
+    }
+
+    /// <summary>
+    /// Gives the program the colors of the chosen theme (--theme of the command line, else the key Theme of config.txt, else dark) before any window exists:
+    /// the brushes of App.xaml get the colors, and the light theme also asks Windows for its light style of switches, boxes, menus and dialogs.
+    /// A failure is written in the log and leaves the dark theme of App.xaml.
+    /// </summary>
+    private void ApplyTheme()
+    {
+        try
+        {
+            StartupOptions options = StartupOptions.Parse(Environment.GetCommandLineArgs().Skip(1));
+            string saved = options.Theme ?? ConfigFile.Load(Path.Combine(AppInfo.ConfigDir, "config.txt")).Get(AppTheme.ConfigKey);
+            ThemeKind kind = AppTheme.Resolve(saved, AppTheme.WindowsUsesLightTheme());
+            Palette.Apply(kind, Resources);
+            if (Palette.IsLight) RequestedTheme = ApplicationTheme.Light;   // App.xaml says Dark: only the light theme changes it
+            AppLog.Info("theme: " + kind + " (choice: " + AppTheme.Normalize(saved) + ")");
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("theme", ex);
+        }
+    }
+
+    /// <summary>
+    /// The program that started this one (to apply a theme) is closing: wait until it is gone, because it holds the "one at a time" lock until then.
+    /// Nothing to wait for when it is already gone.
+    /// </summary>
+    private static void WaitForEnd(int processId)
+    {
+        try
+        {
+            using Process previous = Process.GetProcessById(processId);
+            bool gone = previous.WaitForExit(20000);
+            AppLog.Info(gone ? "restart: the previous program is gone" : "restart: the previous program is still there after 20 seconds");
+        }
+        catch (ArgumentException)
+        {
+            AppLog.Info("restart: the previous program is already gone");   // no process with this number any more
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("restart: waiting for the previous program", ex);
+        }
     }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
@@ -41,6 +88,8 @@ public partial class App : Application
         {
             StartupOptions options = StartupOptions.Parse(Environment.GetCommandLineArgs().Skip(1));
             AppLog.Info("options: demo=" + options.Demo + " demoCut=" + options.DemoCut + " tray=" + options.Tray + " tab=" + options.Tab + " lang=" + (options.Lang ?? "(auto)"));
+
+            if (options.After > 0) WaitForEnd(options.After);
 
             SingleInstance? single = null;
             if (!options.Demo)

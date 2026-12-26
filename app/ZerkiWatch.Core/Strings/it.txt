@@ -81,3 +81,4 @@ set.hotkey_hint=Premi questa combinazione ovunque in Windows per disattivare o r
 set.hotkey_taken=La scorciatoia {0} è già usata da un altro programma. Scegli un'altra combinazione.
 set.cumul_hint=Somma ciò che ogni programma usa, giorno dopo giorno, per la classifica della scheda Cronologia. Disattivalo per smettere di registrare.
 set.dock_hint=Integrata nella barra delle applicazioni, la barra ne prende l'altezza e si mette a sinistra dell'orologio: dimensione e posizione sono automatiche. Disattiva l'opzione per liberarla.
+set.theme_hint=Il programma si riavvia da solo per applicare il tema.

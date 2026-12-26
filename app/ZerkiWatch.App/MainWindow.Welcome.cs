@@ -83,7 +83,7 @@ public sealed partial class MainWindow
                 PrimaryButtonText = Lang.T("wiz.finish"),
                 CloseButtonText = Lang.T("wiz.skip"),
                 DefaultButton = ContentDialogButton.Primary,
-                RequestedTheme = ElementTheme.Dark,
+                RequestedTheme = Palette.IsLight ? ElementTheme.Light : ElementTheme.Dark,
             };
             AppLog.Info("welcome: shown");
             ContentDialogResult result = await dialog.ShowAsync();

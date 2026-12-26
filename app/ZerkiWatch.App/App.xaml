@@ -10,7 +10,11 @@
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
 
-            <!-- Colors of the PowerShell version (dark theme), so that both versions look alike -->
+            <!--
+                Colors of the PowerShell version (dark theme), so that both versions look alike.
+                These are the colors of the dark theme: the theme that is chosen (Settings tab, key Theme of config.txt) gives every brush below its own color
+                when the program starts (App.xaml.cs, Palette.cs, Core/Theme/AppTheme.cs). A test checks that this list and the one of AppTheme are the same.
+            -->
             <SolidColorBrush x:Key="ZwBg" Color="#111216" />
             <SolidColorBrush x:Key="ZwCard" Color="#191B21" />
             <SolidColorBrush x:Key="ZwBorder" Color="#2C2F38" />
@@ -31,6 +35,7 @@
             <SolidColorBrush x:Key="ZwBarTop" Color="#1E2027" />
             <SolidColorBrush x:Key="ZwBarBottom" Color="#111216" />
             <SolidColorBrush x:Key="ZwBarBorder" Color="#343842" />
+            <SolidColorBrush x:Key="ZwOverlay" Color="#FFFFFF" />
             <SolidColorBrush x:Key="ZwBarLine" Color="#26FFFFFF" />
             <SolidColorBrush x:Key="ZwHover" Color="#14FFFFFF" />
             <SolidColorBrush x:Key="ZwCell" Color="#0DFFFFFF" />

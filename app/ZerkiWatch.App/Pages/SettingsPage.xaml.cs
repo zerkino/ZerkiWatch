@@ -9,6 +9,7 @@ using ZerkiWatch.Core.Bar;
 using ZerkiWatch.Core.Localization;
 using ZerkiWatch.Core.Monitoring;
 using ZerkiWatch.Core.Platform;
+using ZerkiWatch.Core.Theme;
 
 namespace ZerkiWatch;
 
@@ -34,6 +35,8 @@ public sealed partial class SettingsPage : UserControl
 
     private bool _loading;
     private string _langWanted = "";
+    private string _themeWanted = AppTheme.Default;
+    private bool _themeRestarting;
     private int _speed;
     private int _cut;
     private string _driveSig = "";
@@ -56,6 +59,9 @@ public sealed partial class SettingsPage : UserControl
 
     /// <summary>The chosen language code, "" for automatic.</summary>
     public event Action<string>? LanguageChosen;
+
+    /// <summary>A theme was chosen: one of the words of <see cref="AppTheme.Choices"/> ("auto", "light", "dark"...).</summary>
+    public event Action<string>? ThemeChosen;
 
     public event Action<bool>? AutostartChanged;
 
@@ -126,6 +132,13 @@ public sealed partial class SettingsPage : UserControl
             string code = LangBox.SelectedIndex == 0 ? "" : Lang.Db.Codes.ElementAt(LangBox.SelectedIndex - 1);
             // the language change rebuilds this very list: do it after the click is over
             Later(() => LanguageChosen?.Invoke(code));
+        };
+        ThemeBox.SelectionChanged += (_, _) =>
+        {
+            int at = ThemeBox.SelectedIndex;
+            if (_loading || at < 0 || at >= AppTheme.Choices.Count) return;
+            string choice = AppTheme.Choices[at];
+            Later(() => ThemeChosen?.Invoke(choice));   // the choice restarts the program: after the click is over
         };
         AutoSwitch.Toggled += (_, _) =>
         {
@@ -274,6 +287,44 @@ public sealed partial class SettingsPage : UserControl
         finally { _loading = false; }
     }
 
+    /// <summary>The theme as it is now: one of the words of <see cref="AppTheme.Choices"/> (without raising any event).</summary>
+    public void LoadTheme(string choice)
+    {
+        _themeWanted = choice;
+        bool before = _loading;
+        _loading = true;
+        try
+        {
+            FillThemes();
+            ThemeBox.IsEnabled = !_themeRestarting;
+            ThemeHint.Text = Lang.T(_themeRestarting ? "bal.theme_restart" : "set.theme_hint");
+        }
+        finally { _loading = before; }
+    }
+
+    /// <summary>The choice was made: the box is locked and the line under it says that the program restarts.</summary>
+    public void ShowThemeRestart()
+    {
+        _themeRestarting = true;
+        ThemeBox.IsEnabled = false;
+        ThemeHint.Text = Lang.T("bal.theme_restart");
+    }
+
+    /// <summary>How far the page is scrolled down, in layout units (the program comes back to the same place after a restart).</summary>
+    public double ScrollOffset => Scroller.VerticalOffset;
+
+    private void FillThemes()
+    {
+        ThemeBox.Items.Clear();
+        int at = 0;
+        for (int i = 0; i < AppTheme.Choices.Count; i++)
+        {
+            ThemeBox.Items.Add(Lang.T(AppTheme.TextKey(AppTheme.Choices[i])));
+            if (AppTheme.Choices[i] == _themeWanted) at = i;
+        }
+        ThemeBox.SelectedIndex = at;
+    }
+
     /// <summary>Scrolls the page down (for the screenshots of the lower cards): done as soon as the page has been laid out.</summary>
     public void ScrollTo(double offset)
     {
@@ -395,6 +446,8 @@ public sealed partial class SettingsPage : UserControl
             AlertsTitle.Text = Lang.T("set.alerts");
             DisksTitle.Text = Lang.T("menu.disks");
             LangLabel.Text = Lang.T("menu.language");
+            ThemeLabel.Text = Lang.T("set.theme");
+            ThemeHint.Text = Lang.T(_themeRestarting ? "bal.theme_restart" : "set.theme_hint");
             AutoLabel.Text = Lang.T("menu.auto");
             CumulLabel.Text = Lang.T("menu.cumul");
             CumulHint.Text = Lang.T("set.cumul_hint");
@@ -438,6 +491,7 @@ public sealed partial class SettingsPage : UserControl
             foreach (string code in Lang.Db.Codes) LangBox.Items.Add(Lang.Db.NameOf(code));
             int at = _langWanted.Length == 0 ? 0 : Lang.Db.Codes.ToList().IndexOf(_langWanted) + 1;
             LangBox.SelectedIndex = Math.Max(0, at);
+            FillThemes();
 
             FillPresets(AlertSpeedBox, SpeedPresets, "Mbps", _speed > 0 ? _speed : 50);
             FillPresets(AlertCutBox, CutPresets, Lang.T("set.min"), _cut > 0 ? _cut : 30);
@@ -454,6 +508,7 @@ public sealed partial class SettingsPage : UserControl
     private void NameControls()
     {
         AutomationProperties.SetName(LangBox, LangLabel.Text);
+        AutomationProperties.SetName(ThemeBox, ThemeLabel.Text);
         AutomationProperties.SetName(AutoSwitch, AutoLabel.Text);
         AutomationProperties.SetName(CumulSwitch, CumulLabel.Text);
         AutomationProperties.SetName(HotkeySwitch, HotkeyEnableLabel.Text);

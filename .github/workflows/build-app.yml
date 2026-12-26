@@ -32,6 +32,7 @@ on:
       - 'tools/smoke-hotkey.ps1'
       - 'tools/smoke-welcome.ps1'
       - 'tools/smoke-dock.ps1'
+      - 'tools/smoke-theme.ps1'
       - 'tools/zw-input.ps1'
       - 'tools/smoke-remote.ps1'
       - 'tools/remote-browser-test.js'
@@ -129,6 +130,24 @@ jobs:
             @{ Name = 'demo-welcome-de'; Args = '--demo --welcome --lang de'; Wait = 12 },
             @{ Name = 'demo-toast'; Args = '--demo --toast --tray --lang fr'; Title = $toast; Zoom = 2; Margin = 8; Wait = 7 },
             @{ Name = 'demo-toast-en'; Args = '--demo --toast --tray --lang en'; Title = $toast; Zoom = 2; Margin = 8; Wait = 7 },
+            @{ Name = 'demo-theme-light'; Args = '--demo --theme light --lang fr' },
+            @{ Name = 'demo-theme-light-cut'; Args = '--demo-cut --theme light --lang fr' },
+            @{ Name = 'demo-theme-light-perf'; Args = '--demo --theme light --tab perf --lang en' },
+            @{ Name = 'demo-theme-light-history'; Args = '--demo --theme light --tab history --range week --hover 0.7 --lang fr' },
+            @{ Name = 'demo-theme-light-settings'; Args = '--demo --theme light --tab settings --lang en' },
+            @{ Name = 'demo-theme-light-general'; Args = '--demo --theme light --tab settings --scroll 850 --lang en'; Wait = 10 },
+            @{ Name = 'demo-theme-light-remote'; Args = '--demo --remote --theme light --tab iphone --lang en'; Wait = 12 },
+            @{ Name = 'demo-theme-light-welcome'; Args = '--demo --welcome --theme light --lang fr'; Wait = 12 },
+            @{ Name = 'demo-theme-light-bar'; Args = '--demo --bar --tray --theme light --lang fr'; Title = $bar; Zoom = 2; Margin = 8; Wait = 8 },
+            @{ Name = 'demo-theme-light-widget'; Args = '--demo --widget --tray --theme light --lang fr'; Title = $widget; Zoom = 2; Margin = 8; Wait = 8 },
+            @{ Name = 'demo-theme-light-toast'; Args = '--demo --toast --tray --theme light --lang fr'; Title = $toast; Zoom = 2; Margin = 8; Wait = 7 },
+            @{ Name = 'demo-theme-blue'; Args = '--demo --theme blue --lang fr' },
+            @{ Name = 'demo-theme-violet'; Args = '--demo --theme violet --lang fr' },
+            @{ Name = 'demo-theme-green'; Args = '--demo --theme green --lang fr' },
+            @{ Name = 'demo-theme-gray'; Args = '--demo --theme gray --lang fr' },
+            @{ Name = 'demo-theme-blue-general'; Args = '--demo --theme blue --tab settings --scroll 850 --lang fr'; Wait = 10 },
+            @{ Name = 'demo-theme-violet-screen'; Args = '--demo --bar --widget --toast --tray --theme violet --lang fr'; Title = '*'; Wait = 9 },
+            @{ Name = 'demo-theme-auto'; Args = '--demo --theme auto --lang fr' },
             @{ Name = 'demo-screen'; Args = '--demo --bar --widget --toast --tray --lang fr'; Title = '*'; Wait = 9 }
           )
           foreach ($c in $shots) {
@@ -177,6 +196,11 @@ jobs:
         continue-on-error: true
         shell: powershell
         run: powershell -ExecutionPolicy Bypass -File tools\smoke-dock.ps1 -Exe "$PWD\publish\ZerkiWatch.exe"
+      - name: Colors (themes) used like a person would (another theme chosen in the Settings tab, the program restarts by itself with it; saved words, an unknown word, auto)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File tools\smoke-theme.ps1 -Exe "$PWD\publish\ZerkiWatch.exe"
       - name: iPhone remote seen from a real browser (Edge on an iPhone-sized screen; demo, so the Internet switch can be tried)
         if: ${{ !cancelled() }}
         continue-on-error: true

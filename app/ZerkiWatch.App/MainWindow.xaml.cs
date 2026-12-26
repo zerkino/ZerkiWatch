@@ -25,6 +25,7 @@ using ZerkiWatch.Core.Localization;
 using ZerkiWatch.Core.Modes;
 using ZerkiWatch.Core.Monitoring;
 using ZerkiWatch.Core.Platform;
+using ZerkiWatch.Core.Theme;
 using ZerkiWatch.Core.Update;
 using ZerkiWatch.Tray;
 
@@ -101,6 +102,8 @@ public sealed partial class MainWindow : Window
     private bool _demoAutostart;
     private int _seconds;
     private bool _quitting;
+    private string _themeChoice = AppTheme.Default;   // the word of the Settings tab (auto, light, dark...), not the theme that is drawn
+    private bool _themeRestarting;
     private bool _hintShown;
     private bool _closed;   // set at the very start of the close: whatever was queued for the screens before is not drawn afterwards
     private int _postErrors;
@@ -130,6 +133,9 @@ public sealed partial class MainWindow : Window
 
         InitializeComponent();
         _queue = DispatcherQueue;
+        _themeChoice = AppTheme.Normalize(options.Theme ?? _config.Get(AppTheme.ConfigKey));
+        // the colors come from App.xaml (given by the theme at the start); this tells the standard controls of the window which style of Windows to wear
+        Root.RequestedTheme = Palette.IsLight ? ElementTheme.Light : ElementTheme.Dark;
         Title = "ZerkiWatch";
         TitleVersion.Text = AppInfo.FullVersion + (options.Demo ? "   DEMO" : "");
         TabHome.Content = Lang.T("ui.tab_home");
@@ -170,7 +176,7 @@ public sealed partial class MainWindow : Window
         HistoryView.Attach(_history, _appTotals);
         if (options.Tray) _monitor.Slow = true;   // started hidden near the clock
 
-        _tray = new TrayIcon { MenuProvider = BuildTrayMenu };
+        _tray = new TrayIcon(Palette.IsLight) { MenuProvider = BuildTrayMenu };
         _tray.DoubleClicked += ShowMain;
         _tray.CommandChosen += OnTrayCommand;
         _tray.HotkeyPressed += OnHotkey;
@@ -215,6 +221,7 @@ public sealed partial class MainWindow : Window
         TabRemote.Click += (_, _) => ShowTab(Tab.Remote);
         TabSettings.Click += (_, _) => ShowTab(Tab.Settings);
         SettingsView.LanguageChosen += SetLanguage;
+        SettingsView.ThemeChosen += SetTheme;
         SettingsView.AutostartChanged += on => _ = SetAutostartAsync(on);
         SettingsView.AlertSpeedChanged += v =>
         {
@@ -391,10 +398,10 @@ public sealed partial class MainWindow : Window
                 bar.ButtonInactiveBackgroundColor = Colors.Transparent;
                 bar.ButtonForegroundColor = Palette.Col("ZwText");
                 bar.ButtonInactiveForegroundColor = Palette.Col("ZwMuted");
-                bar.ButtonHoverBackgroundColor = Windows.UI.Color.FromArgb(0xFF, 0x2A, 0x2E, 0x38);
-                bar.ButtonHoverForegroundColor = Colors.White;
-                bar.ButtonPressedBackgroundColor = Windows.UI.Color.FromArgb(0xFF, 0x33, 0x38, 0x45);
-                bar.ButtonPressedForegroundColor = Colors.White;
+                bar.ButtonHoverBackgroundColor = Palette.Col("ButtonBackgroundPointerOver");
+                bar.ButtonHoverForegroundColor = Palette.Col("ButtonForegroundPointerOver");
+                bar.ButtonPressedBackgroundColor = Palette.Col("ButtonBackgroundPressed");
+                bar.ButtonPressedForegroundColor = Palette.Col("ButtonForegroundPointerOver");
             }
         }
         catch (Exception ex) { AppLog.Error("title bar", ex); }
@@ -544,6 +551,93 @@ public sealed partial class MainWindow : Window
         _widget.ApplyTexts();   // and the ones of the widget
         OnModeChanged();
         OnSnapshot(_monitor.Latest);
+    }
+
+    /// <summary>
+    /// A theme was chosen: it is saved, and the program starts again to draw everything with it (like the PowerShell version: the colors are given to
+    /// every screen when it is built). The window comes back on the Settings tab, as far down as it was.
+    /// </summary>
+    private void SetTheme(string choice)
+    {
+        choice = AppTheme.Normalize(choice);
+        if (_themeRestarting || choice == _themeChoice) return;
+        _themeChoice = choice;
+        _themeRestarting = true;
+        SaveSetting(AppTheme.ConfigKey, choice);
+        SettingsView.ShowThemeRestart();   // the box is locked and the line under it says that the program restarts
+        AppLog.Info("theme: " + choice + " chosen, the program restarts to apply it");
+        _ = RestartForThemeAsync(choice);
+    }
+
+    private async Task RestartForThemeAsync(string choice)
+    {
+        try
+        {
+            await Task.Delay(600);   // long enough to see the line "restarting..."
+            if (_closed) return;
+            if (StartAgain(choice, SettingsView.ScrollOffset))
+            {
+                Quit();
+                return;
+            }
+            // the new choice is saved: the next start will have it
+            _themeRestarting = false;
+            SettingsView.LoadTheme(_themeChoice);
+            RefreshSettings();
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("restart for the theme", ex);
+        }
+    }
+
+    /// <summary>
+    /// Starts this program again. It waits for this one to end first (--after: this one holds the "one at a time" lock until then).
+    /// The command line is kept (so a test that started with --demo --size ... comes back the same), except the start hidden near the clock:
+    /// the window is open, so it comes back open, on the Settings tab.
+    /// </summary>
+    private static bool StartAgain(string theme, double scroll)
+    {
+        try
+        {
+            string? exe = Environment.ProcessPath;
+            if (string.IsNullOrEmpty(exe)) return false;
+            var info = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = AppContext.BaseDirectory };
+            string[] own = Environment.GetCommandLineArgs().Skip(1).ToArray();
+            for (int i = 0; i < own.Length; i++)
+            {
+                string word = own[i].ToLowerInvariant();
+                if (word == "tray" || word == "--tray" || word == "--welcome" || word == "--toast") continue;
+                if (word == "--after" || word == "--theme" || word == "--tab" || word == "--scroll")
+                {
+                    i++;   // its value comes next
+                    continue;
+                }
+                if (word.StartsWith("--after=", StringComparison.Ordinal) || word.StartsWith("--theme=", StringComparison.Ordinal)
+                    || word.StartsWith("--tab=", StringComparison.Ordinal) || word.StartsWith("--scroll=", StringComparison.Ordinal)) continue;
+                info.ArgumentList.Add(own[i]);
+            }
+            info.ArgumentList.Add("--after");
+            info.ArgumentList.Add(Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            info.ArgumentList.Add("--theme");
+            info.ArgumentList.Add(theme);
+            info.ArgumentList.Add("--tab");
+            info.ArgumentList.Add("settings");
+            if (scroll > 1)
+            {
+                info.ArgumentList.Add("--scroll");
+                info.ArgumentList.Add(Math.Round(scroll).ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
+            info.ArgumentList.Add("--no-welcome");
+            using Process? started = Process.Start(info);
+            AppLog.Info("restart: started " + (started != null ? "process " + started.Id : "nothing"));
+            return started != null;
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("restart", ex);
+            return false;
+        }
     }
 
     private List<TrayMenuItem> BuildTrayMenu()
@@ -885,6 +979,7 @@ public sealed partial class MainWindow : Window
     private void RefreshSettings()
     {
         SettingsView.Load(_config.Get("Lang"), AutostartOn(), _alerts.SpeedLimitMbps, _alerts.CutMinutes);
+        SettingsView.LoadTheme(_themeChoice);
         SettingsView.LoadBar(_barSettings);
         SettingsView.LoadWidget(_barSettings);
         SettingsView.LoadCumul(_appTotals.Recording);

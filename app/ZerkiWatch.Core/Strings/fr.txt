@@ -81,3 +81,4 @@ set.hotkey_hint=Appuyez sur cette combinaison, où que vous soyez dans Windows, 
 set.hotkey_taken=Le raccourci {0} est déjà utilisé par un autre programme. Choisissez une autre combinaison.
 set.cumul_hint=Additionne ce que chaque programme utilise, jour après jour, pour le classement de l'onglet Historique. Désactivez-le pour arrêter l'enregistrement.
 set.dock_hint=Intégrée à la barre des tâches, la barre prend sa hauteur et se place à gauche de l'horloge : sa taille et sa place sont automatiques. Désactivez l'option pour la libérer.
+set.theme_hint=Le programme redémarre tout seul pour appliquer le thème.
