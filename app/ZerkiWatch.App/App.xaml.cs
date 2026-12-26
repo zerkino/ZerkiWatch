@@ -21,6 +21,8 @@ public partial class App : Application
 
     private Window? _window;
     private int _unhandled;
+    private ThemeKind _theme = ThemeKind.Dark;
+    private string _themeChoice = AppTheme.Default;
 
     public App()
     {
@@ -35,24 +37,52 @@ public partial class App : Application
         AppDomain.CurrentDomain.UnhandledException += (sender, e) => AppLog.Error("AppDomain.UnhandledException", e.ExceptionObject as Exception);
         TaskScheduler.UnobservedTaskException += (sender, e) => AppLog.Error("UnobservedTaskException", e.Exception);
         InitializeComponent();
-        ApplyTheme();
+        ChooseTheme();
     }
 
     /// <summary>
-    /// Gives the program the colors of the chosen theme (--theme of the command line, else the key Theme of config.txt, else dark) before any window exists:
-    /// the brushes of App.xaml get the colors, and the light theme also asks Windows for its light style of switches, boxes, menus and dialogs.
+    /// Reads the chosen theme (--theme of the command line, else the key Theme of config.txt, else dark) and, for the light theme, asks Windows for its light style
+    /// of switches, boxes, menus and dialogs: that is only possible here, in the constructor. The colors are given later (<see cref="ApplyColors"/>), because Windows
+    /// refuses to hand over the resources of the program from the constructor (a real run says "Catastrophic failure" there).
     /// A failure is written in the log and leaves the dark theme of App.xaml.
     /// </summary>
-    private void ApplyTheme()
+    private void ChooseTheme()
     {
         try
         {
             StartupOptions options = StartupOptions.Parse(Environment.GetCommandLineArgs().Skip(1));
             string saved = options.Theme ?? ConfigFile.Load(Path.Combine(AppInfo.ConfigDir, "config.txt")).Get(AppTheme.ConfigKey);
-            ThemeKind kind = AppTheme.Resolve(saved, AppTheme.WindowsUsesLightTheme());
-            Palette.Apply(kind, Resources);
-            if (Palette.IsLight) RequestedTheme = ApplicationTheme.Light;   // App.xaml says Dark: only the light theme changes it
-            AppLog.Info("theme: " + kind + " (choice: " + AppTheme.Normalize(saved) + ")");
+            _themeChoice = AppTheme.Normalize(saved);
+            _theme = AppTheme.Resolve(saved, AppTheme.WindowsUsesLightTheme());
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("theme", ex);
+            return;
+        }
+
+        if (!AppTheme.IsLight(_theme)) return;
+        try
+        {
+            RequestedTheme = ApplicationTheme.Light;   // App.xaml says Dark: only the light theme changes it
+        }
+        catch (Exception ex)
+        {
+            // not fatal: every window also asks for the light style itself (RequestedTheme of its root element), only a few popups could stay dark
+            AppLog.Info("theme: Windows cannot be asked for its light style from the constructor (" + ex.GetType().Name + ": " + ex.Message + "), the windows ask for it themselves");
+        }
+    }
+
+    /// <summary>
+    /// Gives the brushes of App.xaml the colors of the chosen theme. Called once, before the first window exists, so that every screen, shape and gradient built
+    /// afterwards has them. A failure is written in the log and leaves the dark theme of App.xaml.
+    /// </summary>
+    private void ApplyColors()
+    {
+        try
+        {
+            Palette.Apply(_theme, Resources);
+            AppLog.Info("theme: " + _theme + " (choice: " + _themeChoice + ")");
         }
         catch (Exception ex)
         {
@@ -116,6 +146,7 @@ public partial class App : Application
                 }
             }
 
+            ApplyColors();   // before any window: the brushes are shared, the screens built next take the colors of the theme
             _window = new MainWindow(options, single);
             if (!options.Tray) _window.Activate();
             AppLog.Info(options.Tray ? "started hidden near the clock" : "main window shown");

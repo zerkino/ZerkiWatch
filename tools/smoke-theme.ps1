@@ -79,15 +79,24 @@ function Wait-Main([int]$id, [int]$seconds) {
     return $null
 }
 
-# closes the main window of the process and checks that the program ends by itself (--quit-on-close)
-function Stop-App($proc, [string]$what) {
-    if ($proc.HasExited) { Check $false ($what + ': the program stopped by itself, exit code ' + $proc.ExitCode); return }
+# closes the main window of the process and checks that the program ends by itself (--quit-on-close).
+# $ownChild is false for a program that was started by another one (the restart): Windows does not give its exit code to a process that did not start it
+function Stop-App($proc, [string]$what, [bool]$ownChild = $true) {
+    if ($proc.HasExited) { Check $false ($what + ': the program stopped by itself'); return }
     $main = Find-ZwWindow $proc.Id 'ZerkiWatch' $false
     if ($main -ne $null) { Close-ZwWindow $main } else { [void]$proc.CloseMainWindow() }
     $until = (Get-Date).AddSeconds(10)
     while (((Get-Date) -lt $until) -and (-not $proc.HasExited)) { Start-Sleep -Milliseconds 250 }
     if (-not $proc.HasExited) { Check $false ($what + ': the program ends when its window is closed (--quit-on-close)'); $proc.Kill(); return }
-    Check ($proc.ExitCode -eq 0) ($what + ': the program ends cleanly (exit code ' + $proc.ExitCode + ')')
+    if ($ownChild) { Check ($proc.ExitCode -eq 0) ($what + ': the program ends cleanly (exit code ' + $proc.ExitCode + ')') }
+    else { Check $true ($what + ': the program ends when its window is closed (--quit-on-close)') }
+}
+
+# the log must not hold any error line
+function Check-NoError([string]$what) {
+    $errors = @()
+    if (Test-Path $log) { $errors = @(Select-String -Path $log -Pattern ' ERROR ' -SimpleMatch) }
+    Check ($errors.Count -eq 0) ($what + ': no error in the log')
 }
 
 # the element of the window with this name (null when there is none after $seconds); the last one when there are several (the label comes before its box)
@@ -119,6 +128,39 @@ function Dump-Ui($root) {
     Write-Host '---'
 }
 
+# among the elements with this name (the entry of the list AND the text inside it), the one that can be selected: its pattern, or null after $seconds
+function Find-Entry($scope, [string]$item, [int]$seconds) {
+    $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $item)
+    $until = (Get-Date).AddSeconds($seconds)
+    while ((Get-Date) -lt $until) {
+        try {
+            $all = $scope.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond)
+            for ($i = $all.Count - 1; $i -ge 0; $i--) {
+                $pattern = $null
+                if ($all[$i].TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$pattern)) { return $pattern }
+            }
+        } catch { }
+        Start-Sleep -Milliseconds 300
+    }
+    return $null
+}
+
+# the text a box shows (its selected entry), read the way a screen reader does; empty when it cannot be read
+function Get-ComboText($combo) {
+    try {
+        $value = $null
+        if ($combo.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$value)) { return [string]$value.Current.Value }
+    } catch { }
+    try {
+        $selection = $null
+        if ($combo.TryGetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern, [ref]$selection)) {
+            $items = $selection.Current.GetSelection()
+            if ($items.Count -gt 0) { return [string]$items[0].Current.Name }
+        }
+    } catch { }
+    return ''
+}
+
 # opens the box and picks the entry with this name, like a person with a screen reader does; false when it did not work
 function Choose-Item($root, $combo, [string]$item) {
     $expand = $null
@@ -130,19 +172,19 @@ function Choose-Item($root, $combo, [string]$item) {
         return $false
     }
     Start-Sleep -Milliseconds 700
-    $entry = Wait-Ui $root $item 6
+    $entry = Find-Entry $root $item 6
     if ($entry -eq $null) {
         # the list of a box may be a window of its own
-        $entry = Wait-Ui ([System.Windows.Automation.AutomationElement]::RootElement) $item 4
+        $entry = Find-Entry ([System.Windows.Automation.AutomationElement]::RootElement) $item 4
     }
     if ($entry -eq $null) {
-        Write-Host ('the entry "' + $item + '" is not in the list')
+        Write-Host ('the entry "' + $item + '" is not in the list, or cannot be selected')
         Dump-Ui $root
         try { $expand.Collapse() } catch { }
         return $false
     }
     try {
-        $entry.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        $entry.Select()
         return $true
     } catch {
         Write-Host ('the entry cannot be chosen: ' + $_)
@@ -200,16 +242,21 @@ if ($main -ne $null) {
                 $combo2 = Wait-Ui $root2 'Theme' 15
                 Check ($combo2 -ne $null) 'it opens on the Settings tab again'
                 if ($combo2 -eq $null) { Dump-Ui $root2 }
-                $shown = Wait-Ui $root2 'Midnight blue' 5
-                Check ($shown -ne $null) 'the box shows the new theme'
+                $shownText = ''
+                if ($combo2 -ne $null) { $shownText = Get-ComboText $combo2 }
+                Write-Host ('the box says: "' + $shownText + '"')
+                $shown = ($shownText -eq 'Midnight blue')
+                if (-not $shown) { $shown = ((Wait-Ui $root2 'Midnight blue' 4) -ne $null) }
+                Check $shown 'the box shows the new theme'
                 Write-ZwShot 'theme-blue-settings' $newId 'ZerkiWatch' 1 0
             }
             Check ((Get-Content $cfgFile -Encoding ASCII | Where-Object { $_ -match '^Theme=blue' } | Measure-Object).Count -eq 1) 'the choice is kept in config.txt (Theme=blue)'
-            if ($new -ne $null) { Stop-App $new 'the new program' }
+            if ($new -ne $null) { Stop-App $new 'the new program' $false }
         }
     }
 }
 Show-Log
+Check-NoError 'restart'
 if (-not $old.HasExited) { Check $false 'the first program is still running'; $old.Kill() }
 foreach ($left in @(Get-Process -Name 'ZerkiWatch' -ErrorAction SilentlyContinue)) { try { $left.Kill() } catch { } }
 
@@ -239,6 +286,7 @@ foreach ($c in $cases) {
         Write-ZwShot $c.Shot $script:p.Id 'ZerkiWatch' 1 0
     }
     Stop-App $script:p ('Theme=' + $c.Word)
+    Check-NoError ('Theme=' + $c.Word)
 }
 Show-Log
 
