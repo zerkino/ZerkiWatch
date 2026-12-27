@@ -18,10 +18,14 @@ Free and open source · Windows 10 / 11 · single `.bat` file · 6 languages
 
 > ### 🆕 ZerkiWatch 8 — the same program as a native Windows app (preview)
 > A new version written in **C# with WinUI 3** is being tried next to the `.bat` described below, which is not going away. It has the features of the `.bat` (Internet switch that keeps your local network, live speed / CPU / RAM / GPU / disks, usage per program, floating bar, desktop widget, history, alerts, keyboard shortcut, iPhone remote, 6 languages, color themes) with a normal installer.
+>
+> ![ZerkiWatch 8, home window](docs/images/v8/home-en.png)
+>
 > - **Download:** `ZerkiWatch-8-Setup.exe` is built by GitHub Actions on every change (*Actions → build-app → latest run → Artifacts*; GitHub asks you to sign in to download artifacts). Windows 10 (1809) or 11, 64-bit.
 > - **Heavier:** about 64 MB for the installer (the .NET runtime is included, nothing else to install), against 500 KB for the script.
 > - **Not signed yet:** Windows SmartScreen says "unknown publisher": *More info → Run anyway*. Every build comes with a SHA-256 file and a build-provenance attestation from GitHub.
 > - **One at a time:** both versions use the same firewall rules, the same port for the iPhone and the same settings folder (`%APPDATA%\ZerkiWatch`, so your settings and history are shared). Quit one before starting the other.
+> - **What is in it:** see the [changelog](docs/CHANGELOG-v8.md) (English and French).
 > - Source code in [`app/`](app/), how it is organized in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ![Main window](docs/images/window-en.png)
