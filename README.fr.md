@@ -21,7 +21,7 @@ Gratuit et open source · Windows 10 / 11 · un seul fichier `.bat` · 6 langues
 >
 > ![ZerkiWatch 8, fenêtre d'accueil](docs/images/v8/home-fr.png)
 >
-> - **Télécharger :** `ZerkiWatch-8-Setup.exe` est construit par GitHub Actions à chaque modification (*Actions → build-app → dernière exécution → Artifacts* ; GitHub demande de se connecter pour télécharger un artefact). Windows 10 (1809) ou 11, 64 bits.
+> - **Télécharger :** [`ZerkiWatch-8-Setup.exe`](https://github.com/zerkino/ZerkiWatch/releases/download/v8.0.0-preview.1/ZerkiWatch-8-Setup.exe) depuis la [préversion v8.0.0-preview.1](https://github.com/zerkino/ZerkiWatch/releases/tag/v8.0.0-preview.1) (sans compte GitHub ; un zip sans installateur s'y trouve aussi). Chaque modification est aussi construite et essayée par GitHub Actions. Windows 10 (1809) ou 11, 64 bits.
 > - **Plus lourd :** environ 64 Mo pour l'installateur (le runtime .NET est inclus, rien d'autre à installer), contre 500 Ko pour le script.
 > - **Pas encore signé :** Windows SmartScreen affiche « éditeur inconnu » : *Informations complémentaires → Exécuter quand même*. Chaque build a un fichier SHA-256 et une attestation d'origine de build de GitHub.
 > - **Un à la fois :** les deux versions utilisent les mêmes règles du pare-feu, le même port pour l'iPhone et le même dossier de réglages (`%APPDATA%\ZerkiWatch`, donc réglages et historique sont partagés). Quittez l'une avant de lancer l'autre.
